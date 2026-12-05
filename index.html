@@ -68,7 +68,7 @@
       position: fixed;
       top: 56px;
       right: 16px;
-      width: 286px;
+      width: 288px;
       max-height: calc(100vh - 76px);
       overflow-y: auto;
       z-index: 15;
@@ -289,10 +289,12 @@
     <div class="presets" id="presets"></div>
 
     <div class="actions">
+      <button class="btn" id="btnMutate">Mutate <kbd>M</kbd></button>
       <button class="btn" id="btnRandom">Randomize <kbd>R</kbd></button>
       <button class="btn" id="btnSym">Symmetrize</button>
       <button class="btn" id="btnScatter">Scatter <kbd>S</kbd></button>
       <button class="btn" id="btnPause">Pause <kbd>Space</kbd></button>
+      <button class="btn" id="btnShare">Copy Link</button>
     </div>
 
     <div class="section-label">Force Matrix (row feels col)</div>
@@ -346,6 +348,22 @@
           [ 0.00,  0.00, -0.35,  0.75,  0.45, -0.20],
           [-0.20,  0.00,  0.00, -0.35,  0.75,  0.45],
           [ 0.45, -0.20,  0.00,  0.00, -0.35,  0.75]
+        ],
+        "Currents": [
+          [ 0.65,  0.85, -0.60,  0.85, -0.95,  0.85],
+          [ 0.90, -1.00,  0.55,  0.95,  0.80,  0.95],
+          [ 0.10, -0.85,  0.70,  0.25,  0.25, -0.15],
+          [ 0.15, -0.70,  0.50, -0.85,  0.45,  0.70],
+          [-0.05,  0.00, -0.40,  0.95,  0.45, -0.25],
+          [-0.65, -0.55, -0.05,  0.90,  0.45, -0.55]
+        ],
+        "Colonies": [
+          [ 0.70,  0.30,  0.60,  0.05,  0.25, -0.40],
+          [ 0.45, -0.60,  0.40,  0.70, -0.75,  0.25],
+          [-0.80,  0.45, -0.85,  0.85, -0.75,  0.90],
+          [ 0.60,  0.20,  0.55,  0.60,  0.90, -0.50],
+          [ 0.20, -0.80,  0.25, -0.65,  0.15,  0.15],
+          [-0.05,  0.05,  0.55,  0.60,  0.00,  0.20]
         ],
         "Symbiosis": [
           [ 0.30,  0.80, -0.45, -0.45, -0.20,  0.10],
@@ -416,6 +434,42 @@
       // Pointer interaction state
       const pointer = { active: false, x: 0, y: 0, repel: false };
 
+      function quantize(v) {
+        return Math.max(-1, Math.min(1, Math.round(v * 20) / 20));
+      }
+
+      // Encode/decode matrix in URL hash as compact 36-char string (steps of 0.05 -> 0..40)
+      const HASH_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDE";
+
+      function encodeMatrixHash() {
+        let out = "m=";
+        for (let i = 0; i < SPECIES * SPECIES; i++) {
+          const code = Math.max(0, Math.min(40, Math.round((matrix[i] + 1) * 20)));
+          out += HASH_ALPHABET[code];
+        }
+        return out;
+      }
+
+      function loadMatrixFromHash() {
+        const raw = window.location.hash.replace(/^#/, "");
+        const m = raw.match(/m=([0-9a-zA-E]{36})/);
+        if (!m) return false;
+        const s = m[1];
+        for (let i = 0; i < SPECIES * SPECIES; i++) {
+          const idx = HASH_ALPHABET.indexOf(s[i]);
+          if (idx < 0) return false;
+          matrix[i] = quantize(idx / 20 - 1);
+        }
+        return true;
+      }
+
+      function syncHash() {
+        const nextHash = "#" + encodeMatrixHash();
+        if (window.location.hash !== nextHash) {
+          history.replaceState(null, "", nextHash);
+        }
+      }
+
       function resize() {
         width = window.innerWidth;
         height = window.innerHeight;
@@ -472,24 +526,39 @@
         activePreset = name;
         updatePresetUI();
         updateMatrixUI();
+        syncHash();
       }
 
-      function randomizeMatrix() {
-        for (let r = 0; r < SPECIES; r++) {
-          for (let c = 0; c < SPECIES; c++) {
-            const val = (Math.random() * 2 - 1);
-            matrix[r * SPECIES + c] = Math.round(val * 20) / 20;
+      function mutateMatrix() {
+        // Perturb ~35% of entries by a small step so structures evolve smoothly
+        for (let i = 0; i < SPECIES * SPECIES; i++) {
+          if (Math.random() < 0.35) {
+            const delta = (Math.random() * 2 - 1) * 0.25;
+            matrix[i] = quantize(matrix[i] + delta);
           }
         }
         activePreset = null;
         updatePresetUI();
         updateMatrixUI();
+        syncHash();
+      }
+
+      function randomizeMatrix() {
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = 0; c < SPECIES; c++) {
+            matrix[r * SPECIES + c] = quantize(Math.random() * 2 - 1);
+          }
+        }
+        activePreset = null;
+        updatePresetUI();
+        updateMatrixUI();
+        syncHash();
       }
 
       function symmetrizeMatrix() {
         for (let r = 0; r < SPECIES; r++) {
           for (let c = r + 1; c < SPECIES; c++) {
-            const avg = Math.round(((matrix[r * SPECIES + c] + matrix[c * SPECIES + r]) * 0.5) * 20) / 20;
+            const avg = quantize((matrix[r * SPECIES + c] + matrix[c * SPECIES + r]) * 0.5);
             matrix[r * SPECIES + c] = avg;
             matrix[c * SPECIES + r] = avg;
           }
@@ -497,6 +566,7 @@
         activePreset = null;
         updatePresetUI();
         updateMatrixUI();
+        syncHash();
       }
 
       function forceProfile(r, a) {
@@ -650,6 +720,7 @@
       const hudEl = document.getElementById("hud");
       const hudToggleEl = document.getElementById("hudToggle");
       const btnPause = document.getElementById("btnPause");
+      const btnShare = document.getElementById("btnShare");
 
       function buildPresetButtons() {
         presetsEl.innerHTML = "";
@@ -684,10 +755,8 @@
         matrixEl.innerHTML = "";
         cellNodes.length = 0;
 
-        // Top-left corner spacer
         matrixEl.appendChild(document.createElement("div"));
 
-        // Column headers
         for (let c = 0; c < SPECIES; c++) {
           const dot = document.createElement("div");
           dot.className = "species-dot";
@@ -695,7 +764,6 @@
           matrixEl.appendChild(dot);
         }
 
-        // Rows
         for (let r = 0; r < SPECIES; r++) {
           const rowDot = document.createElement("div");
           rowDot.className = "species-dot";
@@ -725,8 +793,7 @@
               const dy = dragStartY - e.clientY;
               if (Math.abs(dy) > 3) dragged = true;
               if (dragged) {
-                const next = Math.max(-1, Math.min(1, dragStartVal + dy * 0.012));
-                matrix[idx] = Math.round(next * 20) / 20;
+                matrix[idx] = quantize(dragStartVal + dy * 0.012);
                 activePreset = null;
                 updatePresetUI();
                 updateMatrixCell(idx);
@@ -737,23 +804,23 @@
               if (!cell.hasPointerCapture(e.pointerId)) return;
               cell.releasePointerCapture(e.pointerId);
               if (!dragged) {
-                // Step through useful values on click
                 const v = matrix[idx];
-                const next = v > 0.6 ? -0.8 : Math.round((v + 0.4) * 20) / 20;
-                matrix[idx] = Math.max(-1, Math.min(1, next));
+                matrix[idx] = quantize(v > 0.6 ? -0.8 : v + 0.4);
                 activePreset = null;
                 updatePresetUI();
                 updateMatrixCell(idx);
               }
+              syncHash();
             });
 
             cell.addEventListener("wheel", (e) => {
               e.preventDefault();
               const delta = e.deltaY < 0 ? 0.1 : -0.1;
-              matrix[idx] = Math.max(-1, Math.min(1, Math.round((matrix[idx] + delta) * 20) / 20));
+              matrix[idx] = quantize(matrix[idx] + delta);
               activePreset = null;
               updatePresetUI();
               updateMatrixCell(idx);
+              syncHash();
             }, { passive: false });
 
             matrixEl.appendChild(cell);
@@ -799,12 +866,24 @@
       });
 
       // Buttons
+      document.getElementById("btnMutate").addEventListener("click", mutateMatrix);
       document.getElementById("btnRandom").addEventListener("click", randomizeMatrix);
       document.getElementById("btnSym").addEventListener("click", symmetrizeMatrix);
       document.getElementById("btnScatter").addEventListener("click", scatterParticles);
       btnPause.addEventListener("click", () => {
         paused = !paused;
         btnPause.innerHTML = paused ? 'Resume <kbd>Space</kbd>' : 'Pause <kbd>Space</kbd>';
+      });
+      btnShare.addEventListener("click", async () => {
+        syncHash();
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          btnShare.textContent = "Copied!";
+          setTimeout(() => { btnShare.textContent = "Copy Link"; }, 1200);
+        } catch {
+          btnShare.textContent = "Hash Updated";
+          setTimeout(() => { btnShare.textContent = "Copy Link"; }, 1200);
+        }
       });
       hudToggleEl.addEventListener("click", () => {
         hudEl.classList.toggle("hidden");
@@ -834,12 +913,22 @@
         if (e.code === "Space") {
           e.preventDefault();
           btnPause.click();
+        } else if (e.key === "m" || e.key === "M") {
+          mutateMatrix();
         } else if (e.key === "r" || e.key === "R") {
           randomizeMatrix();
         } else if (e.key === "s" || e.key === "S") {
           scatterParticles();
         } else if (e.key === "h" || e.key === "H") {
           hudEl.classList.toggle("hidden");
+        }
+      });
+
+      window.addEventListener("hashchange", () => {
+        if (loadMatrixFromHash()) {
+          activePreset = null;
+          updatePresetUI();
+          updateMatrixUI();
         }
       });
 
@@ -850,7 +939,13 @@
       buildMatrixGrid();
       resize();
       initParticles(count);
-      loadPreset("Snakes");
+      if (loadMatrixFromHash()) {
+        activePreset = null;
+        updatePresetUI();
+        updateMatrixUI();
+      } else {
+        loadPreset("Snakes");
+      }
 
       let lastTime = performance.now();
       let fpsFrames = 0;

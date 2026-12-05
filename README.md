@@ -1,6 +1,6 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a small NumPy search script (`discover.py`) for mining emergent interaction matrices.
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
@@ -8,7 +8,16 @@ Six particle species interact across a toroidal space via an asymmetric pairwise
 
 Open `index.html` in any modern browser.
 
-- **Regimes**: Switch between curated interaction matrices (*Snakes*, *Symbiosis*, *Membranes*, *Crystals*, *Predators*) or randomize (`R`).
+- **Regimes**: Switch between curated and empirically discovered matrices (*Snakes*, *Currents*, *Colonies*, *Symbiosis*, *Membranes*, *Crystals*, *Predators*).
 - **Force Matrix**: Click, drag vertically, or scroll over any cell to tune how a row species reacts to a column species in real time.
+- **Evolve & Share**: Press `M` to mutate the current laws slightly, or use **Copy Link** to share any matrix via its `#m=...` URL hash.
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
-- **Keys**: `Space` pause/resume · `R` randomize rules · `S` scatter · `H` toggle HUD.
+- **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
+
+## Discovering New Regimes
+
+```bash
+python3 discover.py -n 80 -k 5
+```
+
+Evaluates candidate 6×6 matrices for sustained kinetic activity, spatial clustering, and local velocity alignment (penalizing uniform global drift), printing each winner's `#m=...` hash ready to append to `index.html`.

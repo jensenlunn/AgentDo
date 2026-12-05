@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Life — Behavioral Phase Atlas</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: rgba(13, 17, 26, 0.88);
+      --card: rgba(16, 21, 32, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(78, 205, 196, 0.55);
+      --text: #e6eaf2;
+      --muted: #8b95a7;
+      --accent: #4ecdc4;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 20px 24px 28px;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    .title-group h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .title-group p {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn.active {
+      background: rgba(78, 205, 196, 0.16);
+      border-color: var(--border-hi);
+      color: var(--accent);
+    }
+
+    .btn.primary {
+      background: rgba(78, 205, 196, 0.18);
+      border-color: var(--border-hi);
+      color: var(--accent);
+    }
+
+    .btn.primary:hover {
+      background: rgba(78, 205, 196, 0.28);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Phase grid area */
+    .atlas-frame {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) 26px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .y-axis-label {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .x-axis-label {
+      grid-column: 2;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .tile {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .tile.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(78, 205, 196, 0.35), 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .tile canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #080a0f;
+    }
+
+    .tile-meta {
+      padding: 7px 9px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(10, 13, 20, 0.9);
+    }
+
+    .tile-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tile-stats {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .live-dot {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
+      box-shadow: 0 0 8px var(--accent);
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .tile.running .live-dot {
+      opacity: 1;
+    }
+
+    /* Inspector panel */
+    .inspector {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 20px;
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .insp-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .insp-coord {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .preview-wrap {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #080a0f;
+    }
+
+    #previewCanvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .matrix-mini {
+      display: grid;
+      grid-template-columns: 14px repeat(6, 1fr);
+      gap: 3px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      justify-self: center;
+    }
+
+    .mcell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .scatter-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 10px 6px;
+    }
+
+    .scatter-box svg {
+      width: 100%;
+      height: 118px;
+      display: block;
+    }
+
+    .insp-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .insp-actions .btn {
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>Particle Life — Behavioral Phase Atlas</h1>
+      <p id="subtitle">25 MAP-Elites regimes mapped across Spatial Clustering and Kinetic Activity · hover any world to animate, click to inspect</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btnAnimateAll">Animate All</button>
+      <a class="btn" href="index.html">← Live Simulator</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="atlas-frame">
+      <div class="y-axis-label">Kinetic Activity (Static → Turbulent) ↑</div>
+      <div class="grid" id="atlasGrid"></div>
+      <div class="x-axis-label">Spatial Clustering (Dispersed → Condensed) →</div>
+    </section>
+
+    <aside class="inspector">
+      <div class="insp-head">
+        <div class="insp-title" id="inspTitle">—</div>
+        <div class="insp-coord" id="inspCoord"></div>
+      </div>
+
+      <div class="preview-wrap">
+        <canvas id="previewCanvas" width="320" height="320"></canvas>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Mean Speed</div>
+          <div class="metric-val" id="mSpeed">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Asymmetry α</div>
+          <div class="metric-val" id="mAsym">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Clustering</div>
+          <div class="metric-val" id="mClust">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Local Swirl</div>
+          <div class="metric-val" id="mSwirl">—</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">6×6 Force Matrix</div>
+        <div class="matrix-mini" id="matrixMini"></div>
+      </div>
+
+      <div class="scatter-box">
+        <div class="section-label">Non-Reciprocal Transition (α vs. Speed)</div>
+        <svg id="phaseSvg" viewBox="0 0 280 115" aria-label="Asymmetry vs Speed scatter"></svg>
+      </div>
+
+      <div class="insp-actions">
+        <a class="btn primary" id="btnOpenSim" href="index.html">Open in Full Simulator →</a>
+        <button class="btn" id="btnCopyHash">Copy Link</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SPECIES = 6;
+      const COLORS = [
+        "#ff6b6b",
+        "#ffd166",
+        "#4ecdc4",
+        "#5aa9e6",
+        "#b388eb",
+        "#f4f1de"
+      ];
+
+      /* ATLAS_DATA_START */
+      const ATLAS_DATA = {"grid_size":5,"evaluated":320,"filled":25,"seed":11,"elapsed_s":33.7,"x_axis":"Spatial Clustering","y_axis":"Kinetic Activity","cells":[{"bx":0,"by":0,"name":"Dilute Lattice","quality":0.866,"clustering":0.203,"activity":0.054,"speed":2.7,"swirl":0.522,"fano":4.53,"asymmetry":0.184,"hash":"#m=dehw30cw0mv7h0vf7mEkfwll4v7lff07mkfs","matrix":[[-0.35,-0.3,-0.15,0.6,-0.85,-1.0],[-0.4,0.6,-1.0,0.1,0.55,-0.65],[-0.15,-1.0,0.55,-0.25,-0.65,0.1],[1.0,-0.0,-0.25,0.6,0.05,0.05],[-0.8,0.55,-0.65,0.05,-0.25,-0.25],[-1.0,-0.65,0.1,0.0,-0.25,0.4]]},{"bx":1,"by":0,"name":"Mosaic Glass","quality":0.952,"clustering":0.281,"activity":0.031,"speed":2.4,"swirl":0.666,"fano":5.12,"asymmetry":0.044,"hash":"#m=dehw40cw0kv7h0vf7mwkfwll4v7lff07mlfs","matrix":[[-0.35,-0.3,-0.15,0.6,-0.8,-1.0],[-0.4,0.6,-1.0,-0.0,0.55,-0.65],[-0.15,-1.0,0.55,-0.25,-0.65,0.1],[0.6,-0.0,-0.25,0.6,0.05,0.05],[-0.8,0.55,-0.65,0.05,-0.25,-0.25],[-1.0,-0.65,0.1,0.05,-0.25,0.4]]},{"bx":2,"by":0,"name":"Cellular Foam","quality":0.66,"clustering":0.391,"activity":0.192,"speed":5.5,"swirl":0.679,"fano":8.39,"asymmetry":0.18,"hash":"#m=hikA93gC4qAce4EkcuBtkxoq9Acqtj3crrhv","matrix":[[-0.15,-0.1,0.0,0.8,-0.55,-0.85],[-0.2,0.9,-0.8,0.3,0.8,-0.4],[-0.3,-0.8,1.0,-0.0,-0.4,0.5],[0.85,0.45,-0.0,0.65,0.2,0.3],[-0.55,0.8,-0.4,0.3,0.45,-0.05],[-0.85,-0.4,0.35,0.35,-0.15,0.55]]},{"bx":3,"by":0,"name":"Dense Droplets","quality":0.603,"clustering":0.5,"activity":0.004,"speed":2.1,"swirl":0.341,"fano":7.92,"asymmetry":0.0,"hash":"#m=lloDb5lD6rCeo6CmetDrmDssbCesmm5etsmz","matrix":[[0.05,0.05,0.2,0.95,-0.45,-0.75],[0.05,0.95,-0.7,0.35,0.9,-0.3],[0.2,-0.7,0.9,0.1,-0.3,0.45],[0.95,0.35,0.1,0.95,0.4,0.4],[-0.45,0.9,-0.3,0.4,0.1,0.1],[-0.75,-0.3,0.45,0.4,0.1,0.75]]},{"bx":4,"by":0,"name":"Collapsed Core","quality":0.346,"clustering":0.656,"activity":0.0,"speed":1.3,"swirl":0.0,"fano":17.77,"asymmetry":0.0,"hash":"#m=znxqrqnnsxtfxswBpBqxBhkzrtpknjqfBzjD","matrix":[[0.75,0.15,0.65,0.3,0.35,0.3],[0.15,0.15,0.4,0.65,0.45,-0.25],[0.65,0.4,0.6,0.85,0.25,0.85],[0.3,0.65,0.85,-0.15,-0.0,0.75],[0.35,0.45,0.25,-0.0,0.15,-0.05],[0.3,-0.25,0.85,0.75,-0.05,0.95]]},{"bx":0,"by":1,"name":"Slow Drift","quality":0.843,"clustering":0.188,"activity":0.349,"speed":11.4,"swirl":0.576,"fano":4.5,"asymmetry":0.114,"hash":"#m=adev40bw0mv7a0uf7ownfwkl4v7kfe07nmcs","matrix":[[-0.5,-0.35,-0.3,0.55,-0.8,-1.0],[-0.45,0.6,-1.0,0.1,0.55,-0.65],[-0.5,-1.0,0.5,-0.25,-0.65,0.2],[0.6,0.15,-0.25,0.6,0.0,0.05],[-0.8,0.55,-0.65,0.0,-0.25,-0.3],[-1.0,-0.65,0.15,0.1,-0.4,0.4]]},{"bx":1,"by":1,"name":"Creeping Web","quality":0.832,"clustering":0.234,"activity":0.357,"speed":11.8,"swirl":0.471,"fano":4.45,"asymmetry":0.188,"hash":"#m=eehw40ew0kv7h0vf7mwkfwll4s7fik07mlfs","matrix":[[-0.3,-0.3,-0.15,0.6,-0.8,-1.0],[-0.3,0.6,-1.0,-0.0,0.55,-0.65],[-0.15,-1.0,0.55,-0.25,-0.65,0.1],[0.6,-0.0,-0.25,0.6,0.05,0.05],[-0.8,0.4,-0.65,-0.25,-0.1,-0.0],[-1.0,-0.65,0.1,0.05,-0.25,0.4]]},{"bx":2,"by":1,"name":"Breathing Cells","quality":0.71,"clustering":0.344,"activity":0.236,"speed":6.8,"swirl":0.554,"fano":6.48,"asymmetry":0.235,"hash":"#m=dehw30cw0mv7h0ve7mEifwll4vbhff07mkfs","matrix":[[-0.35,-0.3,-0.15,0.6,-0.85,-1.0],[-0.4,0.6,-1.0,0.1,0.55,-0.65],[-0.15,-1.0,0.55,-0.3,-0.65,0.1],[1.0,-0.1,-0.25,0.6,0.05,0.05],[-0.8,0.55,-0.45,-0.15,-0.25,-0.25],[-1.0,-0.65,0.1,0.0,-0.25,0.4]]},{"bx":3,"by":1,"name":"Gliding Colonies","quality":0.318,"clustering":0.516,"activity":0.339,"speed":10.9,"swirl":0.565,"fano":7.69,"asymmetry":0.059,"hash":"#m=jjmB93jB4pAcm4zkctBpkBoq9Acqkj3csrix","matrix":[[-0.05,-0.05,0.1,0.85,-0.55,-0.85],[-0.05,0.85,-0.8,0.25,0.8,-0.4],[0.1,-0.8,0.75,-0.0,-0.4,0.45],[0.85,0.25,-0.0,0.85,0.2,0.3],[-0.55,0.8,-0.4,0.3,0.0,-0.05],[-0.85,-0.4,0.4,0.35,-0.1,0.65]]},{"bx":4,"by":1,"name":"Heavy Globules","quality":0.315,"clustering":0.625,"activity":0.353,"speed":11.6,"swirl":0.719,"fano":13.56,"asymmetry":1.142,"hash":"#m=ktmrqskjqmlpqtmpgjikmksllttqsrjshtll","matrix":[[0.0,0.45,0.1,0.35,0.3,0.4],[-0.0,-0.05,0.3,0.1,0.05,0.25],[0.3,0.45,0.1,0.25,-0.2,-0.05],[-0.1,0.0,0.1,0.0,0.4,0.05],[0.05,0.45,0.45,0.3,0.4,0.35],[-0.05,0.4,-0.15,0.45,0.05,0.05]]},{"bx":0,"by":2,"name":"Laminar Streams","quality":0.65,"clustering":0.047,"activity":0.502,"speed":22.1,"swirl":0.423,"fano":4.12,"asymmetry":1.272,"hash":"#m=9jhi5nA03ndaEcBp5b3mA211b7DvCnxscqcj","matrix":[[-0.55,-0.05,-0.15,-0.1,-0.75,0.15],[0.8,-1.0,-0.85,0.15,-0.35,-0.5],[1.0,-0.4,0.85,0.25,-0.75,-0.45],[-0.85,0.1,0.8,-0.9,-0.95,-0.95],[-0.45,-0.65,0.95,0.55,0.9,0.15],[0.65,0.4,-0.4,0.3,-0.4,-0.05]]},{"bx":1,"by":2,"name":"Braided Currents","quality":0.798,"clustering":0.312,"activity":0.485,"speed":20.5,"swirl":0.687,"fano":5.12,"asymmetry":0.197,"hash":"#m=fijAe3gB4rAcf4zkctwskBpq9Acpkj0csrhx","matrix":[[-0.25,-0.1,-0.05,0.8,-0.3,-0.85],[-0.2,0.85,-0.8,0.35,0.8,-0.4],[-0.25,-0.8,0.75,-0.0,-0.4,0.45],[0.6,0.4,-0.0,0.85,0.25,0.3],[-0.55,0.8,-0.4,0.25,0.0,-0.05],[-1.0,-0.4,0.4,0.35,-0.15,0.65]]},{"bx":2,"by":2,"name":"Mitotic Clusters","quality":0.55,"clustering":0.375,"activity":0.561,"speed":28.4,"swirl":0.536,"fano":5.62,"asymmetry":0.117,"hash":"#m=fijA93gB4rAcf4zkctBskBpq9Acpkj3csrhx","matrix":[[-0.25,-0.1,-0.05,0.8,-0.55,-0.85],[-0.2,0.85,-0.8,0.35,0.8,-0.4],[-0.25,-0.8,0.75,-0.0,-0.4,0.45],[0.85,0.4,-0.0,0.85,0.25,0.3],[-0.55,0.8,-0.4,0.25,0.0,-0.05],[-0.85,-0.4,0.4,0.35,-0.15,0.65]]},{"bx":3,"by":2,"name":"Roaming Pods","quality":0.59,"clustering":0.5,"activity":0.505,"speed":22.4,"swirl":0.611,"fano":8.6,"asymmetry":0.327,"hash":"#m=dfiw50by0nw880Ag8qxqgtkm5w8rpg09xncr","matrix":[[-0.35,-0.25,-0.1,0.6,-0.75,-1.0],[-0.45,0.7,-1.0,0.15,0.6,-0.6],[-0.6,-1.0,0.8,-0.2,-0.6,0.3],[0.65,0.3,-0.2,0.45,-0.0,0.1],[-0.75,0.6,-0.6,0.35,0.25,-0.2],[-1.0,-0.55,0.65,0.15,-0.4,0.35]]},{"bx":4,"by":2,"name":"Tumbling Cores","quality":0.434,"clustering":0.703,"activity":0.524,"speed":24.3,"swirl":0.749,"fano":17.51,"asymmetry":0.577,"hash":"#m=lzrvuwqiAorzvDoujhmmrkBrpzwzCwnCfzqn","matrix":[[0.05,0.75,0.35,0.55,0.5,0.6],[0.3,-0.1,0.8,0.2,0.35,0.75],[0.55,0.95,0.2,0.5,-0.05,-0.15],[0.1,0.1,0.35,-0.0,0.85,0.35],[0.25,0.75,0.6,0.75,0.9,0.6],[0.15,0.9,-0.25,0.75,0.3,0.15]]},{"bx":0,"by":3,"name":"Active Gas","quality":0.731,"clustering":0.125,"activity":0.616,"speed":35.7,"swirl":0.455,"fano":2.61,"asymmetry":0.773,"hash":"#m=bkmi9pcj0g002d0i60sg30ala200m0tj600s","matrix":[[-0.45,-0.0,0.1,-0.1,-0.55,0.25],[-0.4,-0.05,-1.0,-0.2,-1.0,-1.0],[-0.9,-0.35,-1.0,-0.1,-0.7,-1.0],[0.4,-0.2,-0.85,-1.0,-0.5,0.05],[-0.5,-0.9,-1.0,-1.0,0.1,-1.0],[0.45,-0.05,-0.7,-1.0,-1.0,0.4]]},{"bx":1,"by":3,"name":"Swirl Filaments","quality":0.707,"clustering":0.266,"activity":0.71,"speed":52.8,"swirl":0.701,"fano":8.87,"asymmetry":1.125,"hash":"#m=luwujzmr0k39cn3sg9Cqd5kvkc59w6Dtg8jC","matrix":[[0.05,0.5,0.6,0.5,-0.05,0.75],[0.1,0.35,-1.0,-0.0,-0.85,-0.55],[-0.4,0.15,-0.85,0.4,-0.2,-0.55],[0.9,0.3,-0.35,-0.75,-0.0,0.55],[0.0,-0.4,-0.75,-0.55,0.6,-0.7],[0.95,0.45,-0.2,-0.6,-0.05,0.9]]},{"bx":2,"by":3,"name":"Predator Packs","quality":0.596,"clustering":0.438,"activity":0.591,"speed":32.1,"swirl":0.495,"fano":6.76,"asymmetry":0.115,"hash":"#m=gijA93gD4rAcf4EkctBskwpq9Acpej3csrhx","matrix":[[-0.2,-0.1,-0.05,0.8,-0.55,-0.85],[-0.2,0.95,-0.8,0.35,0.8,-0.4],[-0.25,-0.8,1.0,-0.0,-0.4,0.45],[0.85,0.4,-0.0,0.6,0.25,0.3],[-0.55,0.8,-0.4,0.25,-0.3,-0.05],[-0.85,-0.4,0.4,0.35,-0.15,0.65]]},{"bx":3,"by":3,"name":"Vortex Swarms","quality":0.564,"clustering":0.516,"activity":0.613,"speed":35.3,"swirl":0.578,"fano":17.87,"asymmetry":0.326,"hash":"#m=hjmA90fC4rAcc4EkcuBukxoq9Acvtk3dBrgv","matrix":[[-0.15,-0.05,0.1,0.8,-0.55,-1.0],[-0.25,0.9,-0.8,0.35,0.8,-0.4],[-0.4,-0.8,1.0,-0.0,-0.4,0.5],[0.85,0.5,-0.0,0.65,0.2,0.3],[-0.55,0.8,-0.4,0.55,0.45,-0.0],[-0.85,-0.35,0.85,0.35,-0.2,0.55]]},{"bx":4,"by":3,"name":"Dense Cyclones","quality":0.41,"clustering":0.672,"activity":0.733,"speed":58.0,"swirl":0.741,"fano":11.58,"asymmetry":0.21,"hash":"#m=opilsjpn8i5ug8upikliqoCjs5oCaugunjuC","matrix":[[0.2,0.25,-0.1,0.05,0.4,-0.05],[0.25,0.15,-0.6,-0.1,-0.75,0.5],[-0.2,-0.6,0.5,0.25,-0.1,0.0],[0.05,-0.1,0.3,0.2,0.9,-0.05],[0.4,-0.75,0.2,0.9,-0.5,0.5],[-0.2,0.5,0.15,-0.05,0.5,0.9]]},{"bx":0,"by":4,"name":"Kinetic Plasma","quality":0.667,"clustering":0.031,"activity":0.765,"speed":66.3,"swirl":0.29,"fano":4.62,"asymmetry":1.715,"hash":"#m=efdnbjwa9miaAitk1f8lvb34hcDxtotsgtdj","matrix":[[-0.3,-0.25,-0.35,0.15,-0.45,-0.05],[0.6,-0.5,-0.55,0.1,-0.1,-0.5],[0.8,-0.1,0.45,-0.0,-0.95,-0.25],[-0.6,0.05,0.55,-0.45,-0.85,-0.8],[-0.15,-0.4,0.95,0.65,0.45,0.2],[0.45,0.4,-0.2,0.45,-0.35,-0.05]]},{"bx":1,"by":4,"name":"Chaotic Jets","quality":0.551,"clustering":0.312,"activity":0.976,"speed":157.8,"swirl":0.461,"fano":5.58,"asymmetry":1.497,"hash":"#m=wubwa6gkbolapetcwhmrhaD4dl06wvpAucqo","matrix":[[0.6,0.5,-0.45,0.6,-0.5,-0.7],[-0.2,-0.0,-0.45,0.2,0.05,-0.5],[0.25,-0.3,0.45,-0.4,0.6,-0.15],[0.1,0.35,-0.15,-0.5,0.95,-0.8],[-0.35,0.05,-1.0,-0.7,0.6,0.55],[0.25,0.8,0.5,-0.4,0.3,0.2]]},{"bx":2,"by":4,"name":"Turbulent Eddies","quality":0.702,"clustering":0.406,"activity":0.828,"speed":85.8,"swirl":0.672,"fano":8.59,"asymmetry":1.311,"hash":"#m=wudva8imguldletdwjnsgaz5dl5awunwsbrl","matrix":[[0.6,0.5,-0.35,0.55,-0.5,-0.6],[-0.1,0.1,-0.2,0.5,0.05,-0.35],[0.05,-0.3,0.45,-0.35,0.6,-0.05],[0.15,0.4,-0.2,-0.5,0.75,-0.75],[-0.35,0.05,-0.75,-0.5,0.6,0.5],[0.15,0.6,0.4,-0.45,0.35,0.05]]},{"bx":3,"by":4,"name":"Storm Cells","quality":0.391,"clustering":0.484,"activity":1.0,"speed":188.0,"swirl":0.401,"fano":9.53,"asymmetry":1.516,"hash":"#m=wwbwa6gngvlanetcBhmrhaD4dl06wvpAucqo","matrix":[[0.6,0.6,-0.45,0.6,-0.5,-0.7],[-0.2,0.15,-0.2,0.55,0.05,-0.5],[0.15,-0.3,0.45,-0.4,0.85,-0.15],[0.1,0.35,-0.15,-0.5,0.95,-0.8],[-0.35,0.05,-1.0,-0.7,0.6,0.55],[0.25,0.8,0.5,-0.4,0.3,0.2]]},{"bx":4,"by":4,"name":"Hyper-Vortices","quality":0.153,"clustering":0.703,"activity":0.891,"speed":111.6,"swirl":0.482,"fano":21.13,"asymmetry":1.097,"hash":"#m=lwnusuljtolstynseijknkwllxxsvujxgxmm","matrix":[[0.05,0.6,0.15,0.5,0.4,0.5],[0.05,-0.05,0.45,0.2,0.05,0.4],[0.45,0.7,0.15,0.4,-0.3,-0.1],[-0.05,-0.0,0.15,0.0,0.6,0.05],[0.05,0.65,0.65,0.4,0.55,0.5],[-0.05,0.65,-0.2,0.65,0.1,0.1]]}]};
+      /* ATLAS_DATA_END */
+
+      // Seeded PRNG (mulberry32) for deterministic initial particle placement
+      function mulberry32(a) {
+        return function () {
+          let t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Lightweight self-contained Particle Life engine matching index.html physics
+      class MiniWorld {
+        constructor(canvas, matrix2d, opts = {}) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext("2d", { alpha: false });
+          this.n = opts.n || 180;
+          this.size = opts.size || 240;
+          this.rMax = opts.rMax || 52;
+          this.beta = 0.30;
+          this.damping = Math.pow(0.5, 0.025 / 0.08);
+          this.scale = this.rMax * 11.5 * 0.025;
+          this.trail = opts.trail ?? 0.28;
+          this.dotRadius = opts.dotRadius || 2.1;
+
+          this.matrix = new Float32Array(36);
+          for (let r = 0; r < 6; r++) {
+            for (let c = 0; c < 6; c++) {
+              this.matrix[r * 6 + c] = matrix2d[r][c];
+            }
+          }
+
+          this.px = new Float32Array(this.n);
+          this.py = new Float32Array(this.n);
+          this.vx = new Float32Array(this.n);
+          this.vy = new Float32Array(this.n);
+          this.sp = new Uint8Array(this.n);
+          this.reset(opts.seed || 1);
+        }
+
+        reset(seed = 1) {
+          const rand = mulberry32(seed);
+          for (let i = 0; i < this.n; i++) {
+            this.px[i] = rand() * this.size;
+            this.py[i] = rand() * this.size;
+            this.vx[i] = 0;
+            this.vy[i] = 0;
+            this.sp[i] = i % SPECIES;
+          }
+          this.ctx.fillStyle = "#080a0f";
+          this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+
+        step() {
+          const n = this.n;
+          const size = this.size;
+          const half = size * 0.5;
+          const rMax = this.rMax;
+          const rMax2 = rMax * rMax;
+          const invRMax = 1 / rMax;
+          const beta = this.beta;
+          const invBeta = 1 / beta;
+          const inv1mBeta = 1 / (1 - beta);
+          const mid = 1 + beta;
+          const damp = this.damping;
+          const scale = this.scale;
+          const px = this.px, py = this.py, vx = this.vx, vy = this.vy, sp = this.sp;
+          const mat = this.matrix;
+
+          for (let i = 0; i < n; i++) {
+            let fx = 0, fy = 0;
+            const xi = px[i], yi = py[i];
+            const rowOffset = sp[i] * 6;
+            for (let j = 0; j < n; j++) {
+              if (i === j) continue;
+              let dx = px[j] - xi;
+              let dy = py[j] - yi;
+              if (dx > half) dx -= size;
+              else if (dx < -half) dx += size;
+              if (dy > half) dy -= size;
+              else if (dy < -half) dy += size;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > 1e-4 && d2 < rMax2) {
+                const d = Math.sqrt(d2);
+                const r = d * invRMax;
+                let f;
+                if (r < beta) {
+                  f = r * invBeta - 1;
+                } else {
+                  const a = mat[rowOffset + sp[j]];
+                  f = a * (1 - Math.abs(2 * r - mid) * inv1mBeta);
+                }
+                const k = f / d;
+                fx += dx * k;
+                fy += dy * k;
+              }
+            }
+            vx[i] = vx[i] * damp + fx * scale;
+            vy[i] = vy[i] * damp + fy * scale;
+          }
+
+          for (let i = 0; i < n; i++) {
+            let nx = px[i] + vx[i] * 0.025;
+            let ny = py[i] + vy[i] * 0.025;
+            if (nx < 0) nx += size;
+            else if (nx >= size) nx -= size;
+            if (ny < 0) ny += size;
+            else if (ny >= size) ny -= size;
+            px[i] = nx;
+            py[i] = ny;
+          }
+        }
+
+        render(fade = true) {
+          const ctx = this.ctx;
+          const w = this.canvas.width;
+          const h = this.canvas.height;
+          if (fade) {
+            ctx.fillStyle = `rgba(8, 10, 15, ${this.trail})`;
+            ctx.fillRect(0, 0, w, h);
+          } else {
+            ctx.fillStyle = "#080a0f";
+            ctx.fillRect(0, 0, w, h);
+          }
+          const sx = w / this.size;
+          const sy = h / this.size;
+          const r = this.dotRadius;
+          for (let s = 0; s < SPECIES; s++) {
+            ctx.fillStyle = COLORS[s];
+            ctx.beginPath();
+            for (let i = 0; i < this.n; i++) {
+              if (this.sp[i] !== s) continue;
+              const x = this.px[i] * sx;
+              const y = this.py[i] * sy;
+              ctx.moveTo(x + r, y);
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+        }
+      }
+
+      const gridEl = document.getElementById("atlasGrid");
+      const btnAnimateAll = document.getElementById("btnAnimateAll");
+      const previewCanvas = document.getElementById("previewCanvas");
+      const inspTitle = document.getElementById("inspTitle");
+      const inspCoord = document.getElementById("inspCoord");
+      const mSpeed = document.getElementById("mSpeed");
+      const mAsym = document.getElementById("mAsym");
+      const mClust = document.getElementById("mClust");
+      const mSwirl = document.getElementById("mSwirl");
+      const matrixMini = document.getElementById("matrixMini");
+      const phaseSvg = document.getElementById("phaseSvg");
+      const btnOpenSim = document.getElementById("btnOpenSim");
+      const btnCopyHash = document.getElementById("btnCopyHash");
+
+      const cells = ATLAS_DATA.cells || [];
+      const gridSize = ATLAS_DATA.grid_size || 5;
+      const byCoord = new Map();
+      cells.forEach((c) => byCoord.set(`${c.bx},${c.by}`, c));
+
+      let animateAll = false;
+      let hoveredTile = null;
+      let selectedCell = null;
+      let previewWorld = null;
+      const tileEntries = [];
+
+      function cellColor(v) {
+        const mag = Math.min(1, Math.abs(v));
+        if (v >= 0) {
+          return `rgba(78, 205, 196, ${(0.08 + mag * 0.72).toFixed(2)})`;
+        }
+        return `rgba(255, 107, 107, ${(0.08 + mag * 0.72).toFixed(2)})`;
+      }
+
+      function renderMatrixMini(mat) {
+        matrixMini.innerHTML = "";
+        matrixMini.appendChild(document.createElement("div"));
+        for (let c = 0; c < 6; c++) {
+          const d = document.createElement("div");
+          d.className = "dot";
+          d.style.background = COLORS[c];
+          matrixMini.appendChild(d);
+        }
+        for (let r = 0; r < 6; r++) {
+          const d = document.createElement("div");
+          d.className = "dot";
+          d.style.background = COLORS[r];
+          matrixMini.appendChild(d);
+          for (let c = 0; c < 6; c++) {
+            const v = mat[r][c];
+            const el = document.createElement("div");
+            el.className = "mcell";
+            el.style.background = cellColor(v);
+            el.textContent = v === 0 ? "0" : v.toFixed(1).replace("0.", ".");
+            matrixMini.appendChild(el);
+          }
+        }
+      }
+
+      function renderPhaseScatter(activeCell) {
+        const W = 280, H = 115, padL = 26, padR = 10, padT = 8, padB = 20;
+        const maxAsym = 1.9;
+        const logMin = Math.log(1.5);
+        const logMax = Math.log(210);
+        const sx = (a) => padL + (Math.min(maxAsym, Math.max(0, a)) / maxAsym) * (W - padL - padR);
+        const sy = (v) => H - padB - ((Math.log(Math.max(1.5, v)) - logMin) / (logMax - logMin)) * (H - padT - padB);
+
+        let svg = `
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="rgba(255,255,255,0.14)" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="rgba(255,255,255,0.14)" />
+          <text x="${(padL + W - padR) / 2}" y="${H - 4}" fill="#8b95a7" font-size="9" text-anchor="middle" font-family="ui-monospace, monospace">asymmetry α →</text>
+          <text x="10" y="${(padT + H - padB) / 2}" fill="#8b95a7" font-size="9" text-anchor="middle" transform="rotate(-90 10 ${(padT + H - padB) / 2})" font-family="ui-monospace, monospace">log v</text>
+        `;
+
+        for (const c of cells) {
+          const x = sx(c.asymmetry).toFixed(1);
+          const y = sy(c.speed).toFixed(1);
+          const isSel = activeCell && c.bx === activeCell.bx && c.by === activeCell.by;
+          if (isSel) {
+            svg += `<circle cx="${x}" cy="${y}" r="6" fill="rgba(78,205,196,0.22)" stroke="#4ecdc4" stroke-width="1.5" />`;
+            svg += `<circle cx="${x}" cy="${y}" r="2.8" fill="#4ecdc4" />`;
+          } else {
+            svg += `<circle cx="${x}" cy="${y}" r="2.6" fill="rgba(230,234,242,0.52)" />`;
+          }
+        }
+        phaseSvg.innerHTML = svg;
+      }
+
+      function selectCell(cell, tileEl) {
+        selectedCell = cell;
+        tileEntries.forEach((e) => e.el.classList.toggle("selected", e.el === tileEl));
+        inspTitle.textContent = cell.name;
+        inspCoord.textContent = `(${cell.bx + 1}, ${cell.by + 1})`;
+        mSpeed.textContent = `${cell.speed} px/s`;
+        mAsym.textContent = cell.asymmetry.toFixed(2);
+        mClust.textContent = `${Math.round(cell.clustering * 100)}%`;
+        mSwirl.textContent = cell.swirl.toFixed(2);
+        btnOpenSim.href = `index.html${cell.hash}`;
+        renderMatrixMini(cell.matrix);
+        renderPhaseScatter(cell);
+
+        previewWorld = new MiniWorld(previewCanvas, cell.matrix, {
+          n: 260,
+          size: 320,
+          rMax: 65,
+          trail: 0.24,
+          dotRadius: 2.5,
+          seed: 100 + cell.bx * 7 + cell.by * 13
+        });
+        for (let i = 0; i < 110; i++) previewWorld.step();
+        previewWorld.render(false);
+      }
+
+      // Build 5x5 grid top-to-bottom (by = 4 down to 0)
+      for (let by = gridSize - 1; by >= 0; by--) {
+        for (let bx = 0; bx < gridSize; bx++) {
+          const cell = byCoord.get(`${bx},${by}`);
+          const tile = document.createElement("div");
+          tile.className = "tile";
+
+          if (!cell) {
+            tile.style.opacity = "0.25";
+            gridEl.appendChild(tile);
+            continue;
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = 180;
+          canvas.height = 180;
+
+          const dot = document.createElement("div");
+          dot.className = "live-dot";
+
+          const meta = document.createElement("div");
+          meta.className = "tile-meta";
+          meta.innerHTML = `
+            <div class="tile-name">${cell.name}</div>
+            <div class="tile-stats"><span>v=${cell.speed}</span><span>α=${cell.asymmetry.toFixed(2)}</span></div>
+          `;
+
+          tile.appendChild(canvas);
+          tile.appendChild(dot);
+          tile.appendChild(meta);
+          gridEl.appendChild(tile);
+
+          const world = new MiniWorld(canvas, cell.matrix, {
+            n: 150,
+            size: 240,
+            rMax: 52,
+            trail: 0.28,
+            dotRadius: 1.9,
+            seed: 17 + bx * 11 + by * 29
+          });
+          // Pre-warm so the static thumbnail shows the emergent structure
+          for (let s = 0; s < 140; s++) world.step();
+          world.render(false);
+
+          const entry = { el: tile, cell, world };
+          tileEntries.push(entry);
+
+          tile.addEventListener("mouseenter", () => {
+            hoveredTile = entry;
+            tile.classList.add("running");
+          });
+          tile.addEventListener("mouseleave", () => {
+            if (hoveredTile === entry) hoveredTile = null;
+            if (!animateAll) tile.classList.remove("running");
+          });
+          tile.addEventListener("click", () => selectCell(cell, tile));
+        }
+      }
+
+      btnAnimateAll.addEventListener("click", () => {
+        animateAll = !animateAll;
+        btnAnimateAll.classList.toggle("active", animateAll);
+        btnAnimateAll.textContent = animateAll ? "Pause Grid" : "Animate All";
+        tileEntries.forEach((e) => {
+          e.el.classList.toggle("running", animateAll || hoveredTile === e);
+        });
+      });
+
+      btnCopyHash.addEventListener("click", async () => {
+        if (!selectedCell) return;
+        const url = new URL(`index.html${selectedCell.hash}`, window.location.href).href;
+        try {
+          await navigator.clipboard.writeText(url);
+          btnCopyHash.textContent = "Copied!";
+          setTimeout(() => (btnCopyHash.textContent = "Copy Link"), 1400);
+        } catch {
+          btnCopyHash.textContent = selectedCell.hash.slice(0, 12) + "…";
+          setTimeout(() => (btnCopyHash.textContent = "Copy Link"), 1600);
+        }
+      });
+
+      // Select an interesting active-vortex world by default (center-ish)
+      const defaultEntry =
+        tileEntries.find((e) => e.cell.bx === 2 && e.cell.by === 3) || tileEntries[0];
+      if (defaultEntry) {
+        selectCell(defaultEntry.cell, defaultEntry.el);
+      }
+
+      function tick() {
+        if (previewWorld) {
+          previewWorld.step();
+          previewWorld.render(true);
+        }
+        if (animateAll) {
+          for (let i = 0; i < tileEntries.length; i++) {
+            tileEntries[i].world.step();
+            tileEntries[i].world.render(true);
+          }
+        } else if (hoveredTile) {
+          hoveredTile.world.step();
+          hoveredTile.world.render(true);
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

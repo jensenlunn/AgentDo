@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Life — Emergent Artificial Chemistry</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: rgba(13, 17, 26, 0.84);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e6eaf2;
+      --muted: #8b95a7;
+      --accent: #4ecdc4;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas#sim {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .hud-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-toggle:hover {
+      background: rgba(24, 30, 44, 0.92);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .hud {
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      width: 286px;
+      max-height: calc(100vh - 76px);
+      overflow-y: auto;
+      z-index: 15;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .hud-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .hud-stats {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 14px 0 8px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .pill:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .pill.active {
+      background: rgba(78, 205, 196, 0.16);
+      border-color: rgba(78, 205, 196, 0.55);
+      color: #a6f4ee;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .matrix-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: 18px repeat(6, 1fr);
+      gap: 3px;
+      align-items: center;
+    }
+
+    .species-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin: auto;
+    }
+
+    .matrix-cell {
+      aspect-ratio: 1;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.85);
+      transition: transform 0.08s ease, border-color 0.08s ease;
+    }
+
+    .matrix-cell:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+      transform: scale(1.06);
+      z-index: 2;
+    }
+
+    .matrix-hint {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    .slider-meta span:last-child {
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--text);
+      cursor: pointer;
+      border: 2px solid #101520;
+    }
+
+    .footer-hint {
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    kbd {
+      font-family: var(--mono);
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 1px 4px;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sim"></canvas>
+
+  <button class="hud-toggle" id="hudToggle" title="Toggle Controls (H)">Controls</button>
+
+  <aside class="hud" id="hud">
+    <div class="hud-header">
+      <div class="hud-title">Particle Life</div>
+      <div class="hud-stats" id="stats">0 fps</div>
+    </div>
+
+    <div class="section-label">Regimes</div>
+    <div class="presets" id="presets"></div>
+
+    <div class="actions">
+      <button class="btn" id="btnRandom">Randomize <kbd>R</kbd></button>
+      <button class="btn" id="btnSym">Symmetrize</button>
+      <button class="btn" id="btnScatter">Scatter <kbd>S</kbd></button>
+      <button class="btn" id="btnPause">Pause <kbd>Space</kbd></button>
+    </div>
+
+    <div class="section-label">Force Matrix (row feels col)</div>
+    <div class="matrix-wrap">
+      <div class="matrix-grid" id="matrixGrid"></div>
+      <div class="matrix-hint">Click to step, drag vertically or scroll on a cell to tune attraction (+) / repulsion (−).</div>
+    </div>
+
+    <div class="section-label">Physics</div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Particles</span><span id="valCount">1400</span></div>
+      <input type="range" id="slCount" min="300" max="2400" step="100" value="1400" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Interaction Range</span><span id="valRange">90</span></div>
+      <input type="range" id="slRange" min="45" max="150" step="5" value="90" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Friction</span><span id="valFriction">0.08</span></div>
+      <input type="range" id="slFriction" min="0.02" max="0.25" step="0.01" value="0.08" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Trails</span><span id="valTrails">0.24</span></div>
+      <input type="range" id="slTrails" min="0.05" max="1.00" step="0.01" value="0.24" />
+    </div>
+
+    <div class="footer-hint">
+      Drag on canvas to attract · <kbd>Shift</kbd>+drag or right-drag to repel · <kbd>H</kbd> hides HUD
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SPECIES = 6;
+      const COLORS = [
+        "#ff6b6b", // Coral
+        "#ffd166", // Amber
+        "#4ecdc4", // Mint
+        "#5aa9e6", // Sky
+        "#b388eb", // Lavender
+        "#f4f1de"  // Ivory
+      ];
+
+      const PRESETS = {
+        "Snakes": [
+          [ 0.75,  0.45, -0.20,  0.00,  0.00, -0.35],
+          [-0.35,  0.75,  0.45, -0.20,  0.00,  0.00],
+          [ 0.00, -0.35,  0.75,  0.45, -0.20,  0.00],
+          [ 0.00,  0.00, -0.35,  0.75,  0.45, -0.20],
+          [-0.20,  0.00,  0.00, -0.35,  0.75,  0.45],
+          [ 0.45, -0.20,  0.00,  0.00, -0.35,  0.75]
+        ],
+        "Symbiosis": [
+          [ 0.30,  0.80, -0.45, -0.45, -0.20,  0.10],
+          [ 0.80,  0.20, -0.45, -0.45,  0.10, -0.20],
+          [-0.45, -0.45,  0.30,  0.80, -0.20,  0.10],
+          [-0.45, -0.45,  0.80,  0.20,  0.10, -0.20],
+          [ 0.25, -0.15, -0.15,  0.25,  0.40,  0.75],
+          [-0.15,  0.25,  0.25, -0.15,  0.75,  0.40]
+        ],
+        "Membranes": [
+          [ 0.85,  0.35, -0.60, -0.40, -0.40, -0.40],
+          [ 0.55,  0.10, -0.30, -0.20, -0.20, -0.20],
+          [-0.50, -0.20,  0.85,  0.35, -0.40, -0.40],
+          [-0.30, -0.10,  0.55,  0.10, -0.20, -0.20],
+          [-0.40, -0.20, -0.40, -0.20,  0.80,  0.40],
+          [-0.20, -0.10, -0.20, -0.10,  0.55,  0.10]
+        ],
+        "Crystals": [
+          [ 0.60, -0.40,  0.20, -0.40,  0.20, -0.40],
+          [-0.40,  0.60, -0.40,  0.20, -0.40,  0.20],
+          [ 0.20, -0.40,  0.60, -0.40,  0.20, -0.40],
+          [-0.40,  0.20, -0.40,  0.60, -0.40,  0.20],
+          [ 0.20, -0.40,  0.20, -0.40,  0.60, -0.40],
+          [-0.40,  0.20, -0.40,  0.20, -0.40,  0.60]
+        ],
+        "Predators": [
+          [ 0.40,  0.90, -0.60,  0.00, -0.20,  0.30],
+          [-0.75,  0.30,  0.85, -0.40,  0.00, -0.10],
+          [ 0.50, -0.70,  0.35,  0.80, -0.35,  0.00],
+          [ 0.00,  0.40, -0.70,  0.35,  0.85, -0.30],
+          [ 0.25,  0.00,  0.45, -0.70,  0.30,  0.85],
+          [-0.65,  0.20,  0.00,  0.40, -0.70,  0.35]
+        ]
+      };
+
+      const canvas = document.getElementById("sim");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Simulation parameters
+      let count = 1400;
+      let rMax = 90;
+      let beta = 0.30;
+      let frictionHalfLife = 0.08;
+      let forceFactor = 11.5;
+      let trailAlpha = 0.24;
+      let paused = false;
+
+      // Particle buffers (Structure of Arrays for cache locality)
+      let px = new Float32Array(count);
+      let py = new Float32Array(count);
+      let vx = new Float32Array(count);
+      let vy = new Float32Array(count);
+      let sp = new Uint8Array(count);
+
+      // Spatial hash grid (zero-allocation linked lists)
+      let gridCols = 1;
+      let gridRows = 1;
+      let cellHead = new Int32Array(1);
+      let nextParticle = new Int32Array(count);
+
+      // Interaction matrix (flat SPECIES x SPECIES)
+      const matrix = new Float32Array(SPECIES * SPECIES);
+
+      // Pointer interaction state
+      const pointer = { active: false, x: 0, y: 0, repel: false };
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#080a0f";
+        ctx.fillRect(0, 0, width, height);
+        rebuildGridBuffers();
+      }
+
+      function rebuildGridBuffers() {
+        gridCols = Math.max(1, Math.floor(width / rMax));
+        gridRows = Math.max(1, Math.floor(height / rMax));
+        cellHead = new Int32Array(gridCols * gridRows);
+      }
+
+      function initParticles(newCount) {
+        count = newCount;
+        px = new Float32Array(count);
+        py = new Float32Array(count);
+        vx = new Float32Array(count);
+        vy = new Float32Array(count);
+        sp = new Uint8Array(count);
+        nextParticle = new Int32Array(count);
+
+        for (let i = 0; i < count; i++) {
+          px[i] = Math.random() * width;
+          py[i] = Math.random() * height;
+          vx[i] = 0;
+          vy[i] = 0;
+          sp[i] = i % SPECIES;
+        }
+      }
+
+      function scatterParticles() {
+        for (let i = 0; i < count; i++) {
+          px[i] = Math.random() * width;
+          py[i] = Math.random() * height;
+          vx[i] = (Math.random() - 0.5) * 40;
+          vy[i] = (Math.random() - 0.5) * 40;
+        }
+      }
+
+      function loadPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = 0; c < SPECIES; c++) {
+            matrix[r * SPECIES + c] = preset[r][c];
+          }
+        }
+        activePreset = name;
+        updatePresetUI();
+        updateMatrixUI();
+      }
+
+      function randomizeMatrix() {
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = 0; c < SPECIES; c++) {
+            const val = (Math.random() * 2 - 1);
+            matrix[r * SPECIES + c] = Math.round(val * 20) / 20;
+          }
+        }
+        activePreset = null;
+        updatePresetUI();
+        updateMatrixUI();
+      }
+
+      function symmetrizeMatrix() {
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = r + 1; c < SPECIES; c++) {
+            const avg = Math.round(((matrix[r * SPECIES + c] + matrix[c * SPECIES + r]) * 0.5) * 20) / 20;
+            matrix[r * SPECIES + c] = avg;
+            matrix[c * SPECIES + r] = avg;
+          }
+        }
+        activePreset = null;
+        updatePresetUI();
+        updateMatrixUI();
+      }
+
+      function forceProfile(r, a) {
+        if (r < beta) {
+          return r / beta - 1;
+        }
+        if (r < 1) {
+          return a * (1 - Math.abs(2 * r - 1 - beta) / (1 - beta));
+        }
+        return 0;
+      }
+
+      function step(dt) {
+        cellHead.fill(-1);
+        const cellW = width / gridCols;
+        const cellH = height / gridRows;
+
+        // Populate spatial hash grid
+        for (let i = 0; i < count; i++) {
+          let cx = Math.floor(px[i] / cellW);
+          let cy = Math.floor(py[i] / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+          const idx = cy * gridCols + cx;
+          nextParticle[i] = cellHead[idx];
+          cellHead[idx] = i;
+        }
+
+        const rMaxSq = rMax * rMax;
+        const invRMax = 1 / rMax;
+        const halfW = width * 0.5;
+        const halfH = height * 0.5;
+        const damping = Math.pow(0.5, dt / frictionHalfLife);
+        const scale = rMax * forceFactor * dt;
+
+        const oxMin = gridCols >= 3 ? -1 : 0;
+        const oxMax = gridCols === 1 ? 0 : 1;
+        const oyMin = gridRows >= 3 ? -1 : 0;
+        const oyMax = gridRows === 1 ? 0 : 1;
+
+        // Compute pairwise forces using toroidal neighborhood
+        for (let i = 0; i < count; i++) {
+          const xi = px[i];
+          const yi = py[i];
+          const rowOffset = sp[i] * SPECIES;
+
+          let fx = 0;
+          let fy = 0;
+
+          let cx = Math.floor(xi / cellW);
+          let cy = Math.floor(yi / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+
+          for (let oy = oyMin; oy <= oyMax; oy++) {
+            let ny = cy + oy;
+            if (ny < 0) ny += gridRows;
+            else if (ny >= gridRows) ny -= gridRows;
+            const rowBase = ny * gridCols;
+
+            for (let ox = oxMin; ox <= oxMax; ox++) {
+              let nx = cx + ox;
+              if (nx < 0) nx += gridCols;
+              else if (nx >= gridCols) nx -= gridCols;
+
+              let j = cellHead[rowBase + nx];
+              while (j !== -1) {
+                if (j !== i) {
+                  let dx = px[j] - xi;
+                  let dy = py[j] - yi;
+
+                  // Minimum-image toroidal wrap
+                  if (dx > halfW) dx -= width;
+                  else if (dx < -halfW) dx += width;
+                  if (dy > halfH) dy -= height;
+                  else if (dy < -halfH) dy += height;
+
+                  const dSq = dx * dx + dy * dy;
+                  if (dSq > 0.0001 && dSq < rMaxSq) {
+                    const d = Math.sqrt(dSq);
+                    const f = forceProfile(d * invRMax, matrix[rowOffset + sp[j]]);
+                    const invD = f / d;
+                    fx += dx * invD;
+                    fy += dy * invD;
+                  }
+                }
+                j = nextParticle[j];
+              }
+            }
+          }
+
+          // Optional pointer interaction
+          if (pointer.active) {
+            let dx = pointer.x - xi;
+            let dy = pointer.y - yi;
+            if (dx > halfW) dx -= width;
+            else if (dx < -halfW) dx += width;
+            if (dy > halfH) dy -= height;
+            else if (dy < -halfH) dy += height;
+            const dSq = dx * dx + dy * dy;
+            const pr = 160;
+            if (dSq > 4 && dSq < pr * pr) {
+              const d = Math.sqrt(dSq);
+              const strength = (1 - d / pr) * (pointer.repel ? -2.8 : 2.2);
+              fx += (dx / d) * strength;
+              fy += (dy / d) * strength;
+            }
+          }
+
+          vx[i] = vx[i] * damping + fx * scale;
+          vy[i] = vy[i] * damping + fy * scale;
+        }
+
+        // Integrate positions with periodic boundary wrap
+        for (let i = 0; i < count; i++) {
+          let nx = px[i] + vx[i] * dt;
+          let ny = py[i] + vy[i] * dt;
+          if (nx < 0) nx += width;
+          else if (nx >= width) nx -= width;
+          if (ny < 0) ny += height;
+          else if (ny >= height) ny -= height;
+          px[i] = nx;
+          py[i] = ny;
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = `rgba(8, 10, 15, ${trailAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+
+        // Batch draw by species to minimize fillStyle switches
+        for (let s = 0; s < SPECIES; s++) {
+          ctx.fillStyle = COLORS[s];
+          ctx.beginPath();
+          for (let i = 0; i < count; i++) {
+            if (sp[i] !== s) continue;
+            const x = px[i];
+            const y = py[i];
+            ctx.moveTo(x + 2.1, y);
+            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+
+      // ---- UI Wiring ----
+      let activePreset = "Snakes";
+      const presetsEl = document.getElementById("presets");
+      const matrixEl = document.getElementById("matrixGrid");
+      const statsEl = document.getElementById("stats");
+      const hudEl = document.getElementById("hud");
+      const hudToggleEl = document.getElementById("hudToggle");
+      const btnPause = document.getElementById("btnPause");
+
+      function buildPresetButtons() {
+        presetsEl.innerHTML = "";
+        for (const name of Object.keys(PRESETS)) {
+          const btn = document.createElement("button");
+          btn.className = "pill";
+          btn.textContent = name;
+          btn.dataset.preset = name;
+          btn.addEventListener("click", () => loadPreset(name));
+          presetsEl.appendChild(btn);
+        }
+      }
+
+      function updatePresetUI() {
+        for (const btn of presetsEl.querySelectorAll(".pill")) {
+          btn.classList.toggle("active", btn.dataset.preset === activePreset);
+        }
+      }
+
+      function cellColor(v) {
+        const mag = Math.min(1, Math.abs(v));
+        if (Math.abs(v) < 0.04) return "rgba(255,255,255,0.04)";
+        if (v > 0) {
+          return `rgba(78, 205, 196, ${(0.14 + mag * 0.72).toFixed(2)})`;
+        }
+        return `rgba(255, 107, 107, ${(0.14 + mag * 0.72).toFixed(2)})`;
+      }
+
+      const cellNodes = [];
+
+      function buildMatrixGrid() {
+        matrixEl.innerHTML = "";
+        cellNodes.length = 0;
+
+        // Top-left corner spacer
+        matrixEl.appendChild(document.createElement("div"));
+
+        // Column headers
+        for (let c = 0; c < SPECIES; c++) {
+          const dot = document.createElement("div");
+          dot.className = "species-dot";
+          dot.style.background = COLORS[c];
+          matrixEl.appendChild(dot);
+        }
+
+        // Rows
+        for (let r = 0; r < SPECIES; r++) {
+          const rowDot = document.createElement("div");
+          rowDot.className = "species-dot";
+          rowDot.style.background = COLORS[r];
+          matrixEl.appendChild(rowDot);
+
+          for (let c = 0; c < SPECIES; c++) {
+            const idx = r * SPECIES + c;
+            const cell = document.createElement("div");
+            cell.className = "matrix-cell";
+            cell.dataset.idx = idx;
+
+            let dragStartY = 0;
+            let dragStartVal = 0;
+            let dragged = false;
+
+            cell.addEventListener("pointerdown", (e) => {
+              e.preventDefault();
+              cell.setPointerCapture(e.pointerId);
+              dragStartY = e.clientY;
+              dragStartVal = matrix[idx];
+              dragged = false;
+            });
+
+            cell.addEventListener("pointermove", (e) => {
+              if (!cell.hasPointerCapture(e.pointerId)) return;
+              const dy = dragStartY - e.clientY;
+              if (Math.abs(dy) > 3) dragged = true;
+              if (dragged) {
+                const next = Math.max(-1, Math.min(1, dragStartVal + dy * 0.012));
+                matrix[idx] = Math.round(next * 20) / 20;
+                activePreset = null;
+                updatePresetUI();
+                updateMatrixCell(idx);
+              }
+            });
+
+            cell.addEventListener("pointerup", (e) => {
+              if (!cell.hasPointerCapture(e.pointerId)) return;
+              cell.releasePointerCapture(e.pointerId);
+              if (!dragged) {
+                // Step through useful values on click
+                const v = matrix[idx];
+                const next = v > 0.6 ? -0.8 : Math.round((v + 0.4) * 20) / 20;
+                matrix[idx] = Math.max(-1, Math.min(1, next));
+                activePreset = null;
+                updatePresetUI();
+                updateMatrixCell(idx);
+              }
+            });
+
+            cell.addEventListener("wheel", (e) => {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.1 : -0.1;
+              matrix[idx] = Math.max(-1, Math.min(1, Math.round((matrix[idx] + delta) * 20) / 20));
+              activePreset = null;
+              updatePresetUI();
+              updateMatrixCell(idx);
+            }, { passive: false });
+
+            matrixEl.appendChild(cell);
+            cellNodes.push(cell);
+          }
+        }
+      }
+
+      function updateMatrixCell(idx) {
+        const v = matrix[idx];
+        const cell = cellNodes[idx];
+        cell.style.background = cellColor(v);
+        cell.textContent = v === 0 ? "0" : (v > 0 ? "+" : "") + v.toFixed(1).replace("0.", ".");
+      }
+
+      function updateMatrixUI() {
+        for (let i = 0; i < SPECIES * SPECIES; i++) {
+          updateMatrixCell(i);
+        }
+      }
+
+      // Sliders
+      document.getElementById("slCount").addEventListener("input", (e) => {
+        const val = parseInt(e.target.value, 10);
+        document.getElementById("valCount").textContent = val;
+        initParticles(val);
+      });
+
+      document.getElementById("slRange").addEventListener("input", (e) => {
+        rMax = parseInt(e.target.value, 10);
+        document.getElementById("valRange").textContent = rMax;
+        rebuildGridBuffers();
+      });
+
+      document.getElementById("slFriction").addEventListener("input", (e) => {
+        frictionHalfLife = parseFloat(e.target.value);
+        document.getElementById("valFriction").textContent = frictionHalfLife.toFixed(2);
+      });
+
+      document.getElementById("slTrails").addEventListener("input", (e) => {
+        trailAlpha = parseFloat(e.target.value);
+        document.getElementById("valTrails").textContent = trailAlpha.toFixed(2);
+      });
+
+      // Buttons
+      document.getElementById("btnRandom").addEventListener("click", randomizeMatrix);
+      document.getElementById("btnSym").addEventListener("click", symmetrizeMatrix);
+      document.getElementById("btnScatter").addEventListener("click", scatterParticles);
+      btnPause.addEventListener("click", () => {
+        paused = !paused;
+        btnPause.innerHTML = paused ? 'Resume <kbd>Space</kbd>' : 'Pause <kbd>Space</kbd>';
+      });
+      hudToggleEl.addEventListener("click", () => {
+        hudEl.classList.toggle("hidden");
+      });
+
+      // Canvas pointer interaction
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        pointer.active = true;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.repel = e.button === 2 || e.shiftKey;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!pointer.active) return;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.repel = (e.buttons & 2) !== 0 || e.shiftKey;
+      });
+      window.addEventListener("pointerup", () => {
+        pointer.active = false;
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT") return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          btnPause.click();
+        } else if (e.key === "r" || e.key === "R") {
+          randomizeMatrix();
+        } else if (e.key === "s" || e.key === "S") {
+          scatterParticles();
+        } else if (e.key === "h" || e.key === "H") {
+          hudEl.classList.toggle("hidden");
+        }
+      });
+
+      window.addEventListener("resize", resize);
+
+      // Boot
+      buildPresetButtons();
+      buildMatrixGrid();
+      resize();
+      initParticles(count);
+      loadPreset("Snakes");
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsTimer = lastTime;
+
+      function loop(now) {
+        const dt = Math.min(0.032, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (!paused) {
+          step(dt);
+          render();
+        }
+
+        fpsFrames++;
+        if (now - fpsTimer >= 500) {
+          const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+          statsEl.textContent = `${fps} fps · ${count}`;
+          fpsFrames = 0;
+          fpsTimer = now;
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

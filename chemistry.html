@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Life — Catalytic Chemistry Lab</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: rgba(13, 17, 26, 0.86);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(78, 205, 196, 0.55);
+      --text: #e6eaf2;
+      --muted: #8b95a7;
+      --accent: #4ecdc4;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas#sim {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .nav-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .nav-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 7px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-link.active {
+      color: #a6f4ee;
+      background: rgba(78, 205, 196, 0.16);
+    }
+
+    .hud-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-toggle:hover {
+      background: rgba(24, 30, 44, 0.92);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .hud {
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      width: 318px;
+      max-height: calc(100vh - 76px);
+      overflow-y: auto;
+      z-index: 15;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .hud-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .hud-stats {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 13px 0 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .pill:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .pill.active {
+      background: rgba(78, 205, 196, 0.16);
+      border-color: var(--border-hi);
+      color: #a6f4ee;
+    }
+
+    .plot-card {
+      background: rgba(6, 8, 13, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    canvas#popPlot {
+      display: block;
+      width: 100%;
+      height: 98px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .metric-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 7px;
+      text-align: center;
+    }
+
+    .metric-pill .k {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .metric-pill .v {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .rules-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 152px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .rule-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .rule-expr {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .rule-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      padding: 0 3px;
+    }
+
+    .rule-del:hover {
+      color: #ff6b6b;
+    }
+
+    .add-rule-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    select {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 5px;
+      font-size: 11px;
+      outline: none;
+      flex: 1;
+    }
+
+    select option {
+      background: #101520;
+      color: var(--text);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .slider-meta span:last-child {
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #080a0f;
+      cursor: pointer;
+    }
+
+    .brush-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .swatch-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn.active {
+      background: rgba(78, 205, 196, 0.18);
+      border-color: var(--border-hi);
+      color: #a6f4ee;
+    }
+
+    .btn.sm {
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-radius: 6px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .actions .wide {
+      grid-column: span 2;
+    }
+
+    .hint {
+      margin-top: 9px;
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    kbd {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      padding: 1px 4px;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sim"></canvas>
+
+  <nav class="nav-bar" aria-label="Particle Life views">
+    <a class="nav-link" href="index.html">Simulator</a>
+    <a class="nav-link" href="atlas.html">Phase Atlas</a>
+    <a class="nav-link" href="morph.html">Morph Lab</a>
+    <a class="nav-link active" href="chemistry.html">Chemistry</a>
+  </nav>
+
+  <button class="hud-toggle" id="hudToggle" title="Toggle Controls (H)">Controls</button>
+
+  <aside class="hud" id="hud">
+    <div class="hud-header">
+      <div class="hud-title">Catalytic Chemistry</div>
+      <div class="hud-stats" id="fpsStat">-- fps</div>
+    </div>
+
+    <div class="section-label"><span>Chemical Regimes</span></div>
+    <div class="presets" id="presetBar"></div>
+
+    <div class="section-label">
+      <span>Species Oscillations</span>
+      <span id="rxnRateStat" style="font-family:var(--mono);color:var(--accent)">0 rxn/s</span>
+    </div>
+    <div class="plot-card">
+      <canvas id="popPlot"></canvas>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-pill">
+        <div class="k">Alive</div>
+        <div class="v" id="valAlive">6/6</div>
+      </div>
+      <div class="metric-pill">
+        <div class="k">Diversity H</div>
+        <div class="v" id="valEntropy">1.00</div>
+      </div>
+      <div class="metric-pill">
+        <div class="k">Reactions</div>
+        <div class="v" id="valTotalRxn">0</div>
+      </div>
+    </div>
+
+    <div class="section-label">
+      <span>Catalytic Rules (A + C → B + C)</span>
+      <button class="btn sm" id="btnRandRules">Randomize</button>
+    </div>
+    <div class="rules-list" id="rulesList"></div>
+    <div class="add-rule-bar">
+      <select id="selSub" title="Substrate A"></select>
+      <span style="font-size:10px;color:var(--muted)">+</span>
+      <select id="selCat" title="Catalyst C"></select>
+      <span style="font-size:10px;color:var(--muted)">→</span>
+      <select id="selProd" title="Product B"></select>
+      <button class="btn sm" id="btnAddRule">+ Add</button>
+    </div>
+
+    <div class="section-label"><span>Kinetics</span></div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Reaction Rate</span><span id="valRate">1.0×</span></div>
+      <input type="range" id="slRate" min="0" max="2.5" step="0.1" value="1.0" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Reaction Radius</span><span id="valRadius">26 px</span></div>
+      <input type="range" id="slRadius" min="10" max="50" step="2" value="26" />
+    </div>
+
+    <div class="section-label">
+      <span>Canvas Pipette</span>
+      <button class="btn sm active" id="btnToolMode">Seed Species</button>
+    </div>
+    <div class="brush-row" id="brushRow"></div>
+
+    <div class="actions">
+      <button class="btn active" id="btnFlashes">Flashes: On</button>
+      <button class="btn" id="btnEqualize">Equalize Mix</button>
+      <button class="btn" id="btnScatter">Scatter <kbd>S</kbd></button>
+      <button class="btn" id="btnPause">Pause <kbd>Space</kbd></button>
+      <a class="btn wide" id="btnOpenSim" href="index.html">Open Base Forces in Simulator ↗</a>
+    </div>
+
+    <div class="hint">
+      Click or drag on the canvas to inoculate particles with the selected species and watch waves propagate.
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SPECIES = 6;
+      const NAMES = ["Coral", "Amber", "Mint", "Sky", "Lavender", "Ivory"];
+      const COLORS = [
+        "#ff6b6b",
+        "#ffd166",
+        "#4ecdc4",
+        "#5aa9e6",
+        "#b388eb",
+        "#f4f1de"
+      ];
+      const HASH_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDE";
+
+      const PRESETS = {
+        "Metabolic Cells": {
+          matrix: [
+            [ 0.65,  0.45, -0.45, -0.15,  0.20,  0.35],
+            [-0.20,  0.30,  0.50, -0.30, -0.15,  0.20],
+            [-0.40, -0.15,  0.65,  0.45, -0.35,  0.20],
+            [ 0.20, -0.35, -0.20,  0.30,  0.50, -0.25],
+            [ 0.15,  0.20, -0.40, -0.15,  0.60,  0.45],
+            [ 0.45, -0.25,  0.15,  0.20, -0.20,  0.25]
+          ],
+          rules: [
+            [5, 0, 1, 0.30],
+            [1, 2, 3, 0.30],
+            [3, 4, 5, 0.30],
+            [0, 1, 2, 0.22],
+            [2, 3, 4, 0.22],
+            [4, 5, 0, 0.22]
+          ]
+        },
+        "Hypercycle": {
+          matrix: [
+            [ 0.50,  0.35, -0.30,  0.00,  0.00, -0.25],
+            [-0.25,  0.50,  0.35, -0.30,  0.00,  0.00],
+            [ 0.00, -0.25,  0.50,  0.35, -0.30,  0.00],
+            [ 0.00,  0.00, -0.25,  0.50,  0.35, -0.30],
+            [-0.30,  0.00,  0.00, -0.25,  0.50,  0.35],
+            [ 0.35, -0.30,  0.00,  0.00, -0.25,  0.50]
+          ],
+          rules: [
+            [0, 2, 1, 0.22],
+            [1, 3, 2, 0.22],
+            [2, 4, 3, 0.22],
+            [3, 5, 4, 0.22],
+            [4, 0, 5, 0.22],
+            [5, 1, 0, 0.22]
+          ]
+        },
+        "Spiral Waves": {
+          matrix: [
+            [ 0.35, -0.15,  0.00,  0.00,  0.00,  0.20],
+            [ 0.20,  0.35, -0.15,  0.00,  0.00,  0.00],
+            [ 0.00,  0.20,  0.35, -0.15,  0.00,  0.00],
+            [ 0.00,  0.00,  0.20,  0.35, -0.15,  0.00],
+            [ 0.00,  0.00,  0.00,  0.20,  0.35, -0.15],
+            [-0.15,  0.00,  0.00,  0.00,  0.20,  0.35]
+          ],
+          rules: [
+            [0, 1, 1, 0.28],
+            [1, 2, 2, 0.28],
+            [2, 3, 3, 0.28],
+            [3, 4, 4, 0.28],
+            [4, 5, 5, 0.28],
+            [5, 0, 0, 0.28]
+          ]
+        },
+        "Predator-Prey Trio": {
+          matrix: [
+            [ 0.45,  0.65, -0.55,  0.20, -0.30,  0.20],
+            [-0.55,  0.45,  0.65, -0.30,  0.20,  0.20],
+            [ 0.65, -0.55,  0.45,  0.20,  0.20, -0.30],
+            [ 0.25, -0.20,  0.10,  0.40,  0.55, -0.50],
+            [ 0.10,  0.25, -0.20, -0.50,  0.40,  0.55],
+            [-0.20,  0.10,  0.25,  0.55, -0.50,  0.40]
+          ],
+          rules: [
+            [0, 1, 1, 0.30],
+            [1, 2, 2, 0.30],
+            [2, 0, 0, 0.30],
+            [3, 4, 4, 0.30],
+            [4, 5, 5, 0.30],
+            [5, 3, 3, 0.30],
+            [0, 4, 3, 0.08],
+            [3, 1, 0, 0.08]
+          ]
+        }
+      };
+
+      const canvas = document.getElementById("sim");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const popCanvas = document.getElementById("popPlot");
+      const pctx = popCanvas.getContext("2d");
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const count = 1260;
+      const rMax = 84;
+      const beta = 0.30;
+      const frictionHalfLife = 0.08;
+      const forceFactor = 11.5;
+      const trailAlpha = 0.26;
+
+      const px = new Float32Array(count);
+      const py = new Float32Array(count);
+      const vx = new Float32Array(count);
+      const vy = new Float32Array(count);
+      const sp = new Uint8Array(count);
+      const nextSp = new Uint8Array(count);
+      const cooldown = new Uint8Array(count);
+
+      let gridCols = 1;
+      let gridRows = 1;
+      let cellHead = new Int32Array(1);
+      const nextParticle = new Int32Array(count);
+
+      const matrix = new Float32Array(36);
+      const prodTable = new Int8Array(36).fill(-1);
+      const probTable = new Float32Array(36);
+      let rules = [];
+      let activePreset = "Metabolic Cells";
+
+      let rateScale = 1.0;
+      let rReact = 26;
+      let showFlashes = true;
+      let paused = false;
+      let seedMode = true;
+      let brushSpecies = 0;
+
+      const flashes = [];
+      const MAX_FLASHES = 90;
+
+      const HIST_LEN = 140;
+      const popHist = [];
+      let totalReactions = 0;
+      let recentReactions = 0;
+
+      const pointer = { active: false, repel: false, x: 0, y: 0 };
+
+      function encodeHash(m) {
+        let s = "";
+        for (let i = 0; i < 36; i++) {
+          const code = Math.max(0, Math.min(40, Math.round((m[i] + 1) * 20)));
+          s += HASH_ALPHABET[code];
+        }
+        return s;
+      }
+
+      function rebuildRuleTables() {
+        prodTable.fill(-1);
+        probTable.fill(0);
+        for (const [a, c, b, p] of rules) {
+          prodTable[a * SPECIES + c] = b;
+          probTable[a * SPECIES + c] = p;
+        }
+        renderRulesUI();
+      }
+
+      function loadPreset(name) {
+        const cfg = PRESETS[name];
+        if (!cfg) return;
+        activePreset = name;
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = 0; c < SPECIES; c++) {
+            matrix[r * SPECIES + c] = cfg.matrix[r][c];
+          }
+        }
+        rules = cfg.rules.map((r) => [...r]);
+        rebuildRuleTables();
+        updatePresetUI();
+        document.getElementById("btnOpenSim").href = `index.html#m=${encodeHash(matrix)}`;
+      }
+
+      function scatter(equalize = true) {
+        for (let i = 0; i < count; i++) {
+          px[i] = Math.random() * width;
+          py[i] = Math.random() * height;
+          vx[i] = (Math.random() - 0.5) * 35;
+          vy[i] = (Math.random() - 0.5) * 35;
+          if (equalize) sp[i] = i % SPECIES;
+          cooldown[i] = 0;
+        }
+        flashes.length = 0;
+        popHist.length = 0;
+        totalReactions = 0;
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#080a0f";
+        ctx.fillRect(0, 0, width, height);
+
+        gridCols = Math.max(1, Math.floor(width / rMax));
+        gridRows = Math.max(1, Math.floor(height / rMax));
+        cellHead = new Int32Array(gridCols * gridRows);
+
+        const rect = popCanvas.getBoundingClientRect();
+        popCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        popCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      let stepCounter = 0;
+      function step(dt) {
+        stepCounter++;
+        cellHead.fill(-1);
+        const cellW = width / gridCols;
+        const cellH = height / gridRows;
+
+        for (let i = 0; i < count; i++) {
+          let cx = Math.floor(px[i] / cellW);
+          let cy = Math.floor(py[i] / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+          const idx = cy * gridCols + cx;
+          nextParticle[i] = cellHead[idx];
+          cellHead[idx] = i;
+          if (cooldown[i] > 0) cooldown[i]--;
+        }
+
+        const rMaxSq = rMax * rMax;
+        const rReactSq = rReact * rReact;
+        const invRMax = 1 / rMax;
+        const invBeta = 1 / beta;
+        const inv1mBeta = 1 / (1 - beta);
+        const mid = 1 + beta;
+        const halfW = width * 0.5;
+        const halfH = height * 0.5;
+        const damping = Math.pow(0.5, dt / frictionHalfLife);
+        const scale = rMax * forceFactor * dt;
+
+        const oxMin = gridCols >= 3 ? -1 : 0;
+        const oxMax = gridCols === 1 ? 0 : 1;
+        const oyMin = gridRows >= 3 ? -1 : 0;
+        const oyMax = gridRows === 1 ? 0 : 1;
+
+        const doReact = rateScale > 0 && (stepCounter % 2 === 0);
+        nextSp.set(sp);
+
+        for (let i = 0; i < count; i++) {
+          const xi = px[i];
+          const yi = py[i];
+          const si = sp[i];
+          const rowOffset = si * SPECIES;
+          let fx = 0;
+          let fy = 0;
+          let reacted = !doReact || cooldown[i] > 0;
+
+          let cx = Math.floor(xi / cellW);
+          let cy = Math.floor(yi / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+
+          for (let oy = oyMin; oy <= oyMax; oy++) {
+            let ny = cy + oy;
+            if (ny < 0) ny += gridRows;
+            else if (ny >= gridRows) ny -= gridRows;
+            const rowBase = ny * gridCols;
+
+            for (let ox = oxMin; ox <= oxMax; ox++) {
+              let nx = cx + ox;
+              if (nx < 0) nx += gridCols;
+              else if (nx >= gridCols) nx -= gridCols;
+
+              let j = cellHead[rowBase + nx];
+              while (j !== -1) {
+                if (j !== i) {
+                  let dx = px[j] - xi;
+                  let dy = py[j] - yi;
+                  if (dx > halfW) dx -= width;
+                  else if (dx < -halfW) dx += width;
+                  if (dy > halfH) dy -= height;
+                  else if (dy < -halfH) dy += height;
+
+                  const d2 = dx * dx + dy * dy;
+                  if (d2 > 0.0001 && d2 < rMaxSq) {
+                    const sj = sp[j];
+                    const d = Math.sqrt(d2);
+                    const r = d * invRMax;
+                    const f = r < beta
+                      ? r * invBeta - 1
+                      : matrix[rowOffset + sj] * (1 - Math.abs(2 * r - mid) * inv1mBeta);
+                    const invD = f / d;
+                    fx += dx * invD;
+                    fy += dy * invD;
+
+                    if (!reacted && d2 < rReactSq) {
+                      const p = probTable[rowOffset + sj] * rateScale * 0.45;
+                      if (p > 0 && Math.random() < p) {
+                        const prod = prodTable[rowOffset + sj];
+                        nextSp[i] = prod;
+                        cooldown[i] = 14;
+                        reacted = true;
+                        totalReactions++;
+                        recentReactions++;
+                        if (showFlashes && flashes.length < MAX_FLASHES) {
+                          flashes.push({ x: xi, y: yi, color: COLORS[prod], age: 0 });
+                        }
+                      }
+                    }
+                  }
+                }
+                j = nextParticle[j];
+              }
+            }
+          }
+
+          if (pointer.active) {
+            let dx = pointer.x - xi;
+            let dy = pointer.y - yi;
+            if (dx > halfW) dx -= width;
+            else if (dx < -halfW) dx += width;
+            if (dy > halfH) dy -= height;
+            else if (dy < -halfH) dy += height;
+            const d2 = dx * dx + dy * dy;
+            if (seedMode) {
+              if (d2 < 3200) {
+                nextSp[i] = brushSpecies;
+                cooldown[i] = 8;
+              }
+            } else if (d2 > 1 && d2 < 24000) {
+              const d = Math.sqrt(d2);
+              const s = (pointer.repel ? -2.2 : 1.7) * (1 - d / 155);
+              fx += (dx / d) * s;
+              fy += (dy / d) * s;
+            }
+          }
+
+          vx[i] = vx[i] * damping + fx * scale;
+          vy[i] = vy[i] * damping + fy * scale;
+        }
+
+        sp.set(nextSp);
+
+        for (let i = 0; i < count; i++) {
+          let nx = px[i] + vx[i] * dt;
+          let ny = py[i] + vy[i] * dt;
+          if (nx < 0) nx += width;
+          else if (nx >= width) nx -= width;
+          if (ny < 0) ny += height;
+          else if (ny >= height) ny -= height;
+          px[i] = nx;
+          py[i] = ny;
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = `rgba(8, 10, 15, ${trailAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+
+        for (let s = 0; s < SPECIES; s++) {
+          ctx.fillStyle = COLORS[s];
+          ctx.beginPath();
+          for (let i = 0; i < count; i++) {
+            if (sp[i] !== s) continue;
+            ctx.moveTo(px[i] + 2.4, py[i]);
+            ctx.arc(px[i], py[i], 2.4, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+
+        if (showFlashes && flashes.length > 0) {
+          for (let i = flashes.length - 1; i >= 0; i--) {
+            const fl = flashes[i];
+            fl.age += 0.09;
+            if (fl.age >= 1) {
+              flashes.splice(i, 1);
+              continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = (1 - fl.age) * 0.55;
+            ctx.strokeStyle = fl.color;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, 3 + fl.age * 11, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        if (pointer.active && seedMode) {
+          ctx.save();
+          ctx.strokeStyle = COLORS[brushSpecies];
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(pointer.x, pointer.y, 56, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function samplePopulations() {
+        const counts = new Float32Array(SPECIES);
+        for (let i = 0; i < count; i++) counts[sp[i]]++;
+        let alive = 0;
+        let entropy = 0;
+        for (let s = 0; s < SPECIES; s++) {
+          const p = counts[s] / count;
+          counts[s] = p;
+          if (p > 0.008) alive++;
+          if (p > 1e-6) entropy -= p * Math.log(p);
+        }
+        entropy /= Math.log(SPECIES);
+
+        popHist.push(counts);
+        if (popHist.length > HIST_LEN) popHist.shift();
+
+        document.getElementById("valAlive").textContent = `${alive}/6`;
+        document.getElementById("valEntropy").textContent = entropy.toFixed(2);
+        document.getElementById("valTotalRxn").textContent = totalReactions > 999
+          ? `${(totalReactions / 1000).toFixed(1)}k`
+          : `${totalReactions}`;
+        drawPopPlot();
+      }
+
+      function drawPopPlot() {
+        const w = popCanvas.width / dpr;
+        const h = popCanvas.height / dpr;
+        pctx.clearRect(0, 0, w, h);
+
+        pctx.strokeStyle = "rgba(255,255,255,0.06)";
+        pctx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h * i) / 4;
+          pctx.beginPath();
+          pctx.moveTo(0, y);
+          pctx.lineTo(w, y);
+          pctx.stroke();
+        }
+
+        if (popHist.length < 2) return;
+        const maxScale = 0.55;
+        for (let s = 0; s < SPECIES; s++) {
+          pctx.strokeStyle = COLORS[s];
+          pctx.lineWidth = 1.5;
+          pctx.beginPath();
+          for (let i = 0; i < popHist.length; i++) {
+            const x = (i / (HIST_LEN - 1)) * w;
+            const y = h - Math.min(1, popHist[i][s] / maxScale) * (h - 6) - 3;
+            if (i === 0) pctx.moveTo(x, y);
+            else pctx.lineTo(x, y);
+          }
+          pctx.stroke();
+        }
+      }
+
+      const presetBar = document.getElementById("presetBar");
+      function updatePresetUI() {
+        presetBar.querySelectorAll(".pill").forEach((el) => {
+          el.classList.toggle("active", el.dataset.name === activePreset);
+        });
+      }
+      for (const name of Object.keys(PRESETS)) {
+        const btn = document.createElement("button");
+        btn.className = "pill";
+        btn.dataset.name = name;
+        btn.textContent = name;
+        btn.addEventListener("click", () => {
+          loadPreset(name);
+          scatter(true);
+        });
+        presetBar.appendChild(btn);
+      }
+
+      const rulesListEl = document.getElementById("rulesList");
+      function renderRulesUI() {
+        rulesListEl.innerHTML = "";
+        rules.forEach((rule, idx) => {
+          const [a, c, b, p] = rule;
+          const row = document.createElement("div");
+          row.className = "rule-row";
+          row.innerHTML = `
+            <span class="rule-expr">
+              <i class="dot" style="background:${COLORS[a]}"></i>
+              <span>+</span>
+              <i class="dot" style="background:${COLORS[c]}"></i>
+              <span>→</span>
+              <i class="dot" style="background:${COLORS[b]}"></i>
+              <span style="color:var(--muted);margin-left:4px">p=${p.toFixed(2)}</span>
+            </span>
+          `;
+          const del = document.createElement("button");
+          del.className = "rule-del";
+          del.textContent = "×";
+          del.title = "Remove rule";
+          del.addEventListener("click", () => {
+            rules.splice(idx, 1);
+            activePreset = null;
+            updatePresetUI();
+            rebuildRuleTables();
+          });
+          row.appendChild(del);
+          rulesListEl.appendChild(row);
+        });
+      }
+
+      const selSub = document.getElementById("selSub");
+      const selCat = document.getElementById("selCat");
+      const selProd = document.getElementById("selProd");
+      NAMES.forEach((n, i) => {
+        for (const sel of [selSub, selCat, selProd]) {
+          const opt = document.createElement("option");
+          opt.value = i;
+          opt.textContent = n;
+          sel.appendChild(opt);
+        }
+      });
+      selSub.value = "0";
+      selCat.value = "1";
+      selProd.value = "2";
+
+      document.getElementById("btnAddRule").addEventListener("click", () => {
+        const a = parseInt(selSub.value, 10);
+        const c = parseInt(selCat.value, 10);
+        const b = parseInt(selProd.value, 10);
+        if (a === b) return;
+        rules.push([a, c, b, 0.25]);
+        activePreset = null;
+        updatePresetUI();
+        rebuildRuleTables();
+      });
+
+      document.getElementById("btnRandRules").addEventListener("click", () => {
+        rules = [];
+        const perm = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+        for (let k = 0; k < SPECIES; k++) {
+          const a = perm[k];
+          const b = perm[(k + 1) % SPECIES];
+          const c = perm[(k + 1 + Math.floor(Math.random() * 2)) % SPECIES];
+          const p = Math.round((0.18 + Math.random() * 0.16) * 100) / 100;
+          rules.push([a, c, b, p]);
+        }
+        activePreset = null;
+        updatePresetUI();
+        rebuildRuleTables();
+      });
+
+      const brushRow = document.getElementById("brushRow");
+      COLORS.forEach((col, idx) => {
+        const sw = document.createElement("button");
+        sw.className = "swatch-btn" + (idx === 0 ? " active" : "");
+        sw.style.background = col;
+        sw.title = `Seed ${NAMES[idx]}`;
+        sw.addEventListener("click", () => {
+          brushSpecies = idx;
+          seedMode = true;
+          document.getElementById("btnToolMode").textContent = "Seed Species";
+          document.getElementById("btnToolMode").classList.add("active");
+          brushRow.querySelectorAll(".swatch-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+        });
+        brushRow.appendChild(sw);
+      });
+
+      document.getElementById("btnToolMode").addEventListener("click", (e) => {
+        seedMode = !seedMode;
+        e.target.textContent = seedMode ? "Seed Species" : "Attract / Repel";
+        e.target.classList.toggle("active", seedMode);
+      });
+
+      document.getElementById("slRate").addEventListener("input", (e) => {
+        rateScale = parseFloat(e.target.value);
+        document.getElementById("valRate").textContent = `${rateScale.toFixed(1)}×`;
+      });
+
+      document.getElementById("slRadius").addEventListener("input", (e) => {
+        rReact = parseInt(e.target.value, 10);
+        document.getElementById("valRadius").textContent = `${rReact} px`;
+      });
+
+      document.getElementById("btnFlashes").addEventListener("click", (e) => {
+        showFlashes = !showFlashes;
+        e.target.textContent = `Flashes: ${showFlashes ? "On" : "Off"}`;
+        e.target.classList.toggle("active", showFlashes);
+      });
+
+      document.getElementById("btnEqualize").addEventListener("click", () => {
+        for (let i = 0; i < count; i++) sp[i] = i % SPECIES;
+      });
+
+      document.getElementById("btnScatter").addEventListener("click", () => scatter(true));
+
+      const btnPause = document.getElementById("btnPause");
+      function togglePause() {
+        paused = !paused;
+        btnPause.innerHTML = paused ? 'Resume <kbd>Space</kbd>' : 'Pause <kbd>Space</kbd>';
+        btnPause.classList.toggle("active", paused);
+      }
+      btnPause.addEventListener("click", togglePause);
+
+      const hud = document.getElementById("hud");
+      document.getElementById("hudToggle").addEventListener("click", () => hud.classList.toggle("hidden"));
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        pointer.active = true;
+        pointer.repel = e.button === 2 || e.shiftKey;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!pointer.active) return;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.repel = (e.buttons & 2) !== 0 || e.shiftKey;
+      });
+      window.addEventListener("pointerup", () => { pointer.active = false; });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+        if (e.code === "Space") { e.preventDefault(); togglePause(); }
+        else if (e.key === "s" || e.key === "S") { scatter(true); }
+        else if (e.key === "h" || e.key === "H") { hud.classList.toggle("hidden"); }
+      });
+
+      window.addEventListener("resize", resize);
+
+      resize();
+      loadPreset("Metabolic Cells");
+      scatter(true);
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsAcc = 0;
+      let popAcc = 0;
+
+      function loop(now) {
+        const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        fpsFrames++;
+        fpsAcc += rawDt;
+        if (fpsAcc >= 0.5) {
+          document.getElementById("fpsStat").textContent = `${Math.round(fpsFrames / fpsAcc)} fps`;
+          document.getElementById("rxnRateStat").textContent = `${Math.round(recentReactions / fpsAcc)} rxn/s`;
+          recentReactions = 0;
+          fpsFrames = 0;
+          fpsAcc = 0;
+        }
+
+        if (!paused) {
+          const dt = Math.min(0.028, rawDt || 0.016);
+          step(dt);
+          render();
+
+          popAcc += rawDt;
+          if (popAcc >= 0.16) {
+            samplePopulations();
+            popAcc = 0;
+          }
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

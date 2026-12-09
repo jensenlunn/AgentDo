@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Life — Vector Hippocampus (Qdrant)</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: rgba(13, 17, 26, 0.9);
+      --card: rgba(16, 21, 32, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(78, 205, 196, 0.55);
+      --text: #e6eaf2;
+      --muted: #8b95a7;
+      --accent: #4ecdc4;
+      --warm: #ff6b6b;
+      --amber: #ffd166;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 18px 24px 32px;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .nav-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 7px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+    .nav-link.active { color: #a6f4ee; background: rgba(78, 205, 196, 0.16); }
+
+    .title-group h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.01em; }
+    .title-group p { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+    .connect-bar {
+      display: grid;
+      grid-template-columns: minmax(240px, 1.4fr) 170px minmax(200px, 1fr) auto auto;
+      gap: 8px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    @media (max-width: 980px) {
+      .connect-bar { grid-template-columns: 1fr 1fr; }
+    }
+
+    input[type="text"], input[type="password"], select {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: var(--mono);
+      outline: none;
+      width: 100%;
+    }
+
+    input:focus, select:focus { border-color: var(--border-hi); }
+    select option { background: #101520; color: var(--text); }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.22); }
+    .btn.primary { background: rgba(78, 205, 196, 0.18); border-color: var(--border-hi); color: #a6f4ee; }
+    .btn.primary:hover { background: rgba(78, 205, 196, 0.28); }
+    .btn.active { background: rgba(78, 205, 196, 0.18); border-color: var(--border-hi); color: #a6f4ee; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }
+
+    .status-pill.ok { color: var(--accent); border-color: var(--border-hi); }
+    .status-pill.err { color: var(--warm); border-color: rgba(255, 107, 107, 0.5); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 36px 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .empty-state code {
+      font-family: var(--mono);
+      color: var(--accent);
+      background: rgba(78, 205, 196, 0.1);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .tile {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .tile.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(78, 205, 196, 0.35), 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .tile canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #080a0f;
+    }
+
+    .badge-dist {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(8, 10, 15, 0.82);
+      border: 1px solid var(--border-hi);
+      color: var(--accent);
+    }
+
+    .badge-src {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(8, 10, 15, 0.78);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tile-meta {
+      padding: 8px 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(10, 13, 20, 0.92);
+    }
+
+    .tile-name {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tile-stats {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+
+    .inspector {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      position: sticky;
+      top: 18px;
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .insp-title { font-size: 15px; font-weight: 600; }
+    .insp-sub { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+
+    .preview-wrap {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #080a0f;
+    }
+
+    #previewCanvas { display: block; width: 100%; aspect-ratio: 1 / 1; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .metric {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .metric-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .matrix-mini {
+      display: grid;
+      grid-template-columns: 14px repeat(6, 1fr);
+      gap: 3px;
+      align-items: center;
+    }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; justify-self: center; }
+
+    .mcell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .insp-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .insp-actions .wide { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>Particle Life — Vector Hippocampus</h1>
+      <p>Long-term Qdrant memory of discovered universes · search by emergent behavior or genetic neighborhood</p>
+    </div>
+    <nav class="nav-bar" aria-label="Particle Life views">
+      <a class="nav-link" href="index.html">Simulator</a>
+      <a class="nav-link" href="atlas.html">Phase Atlas</a>
+      <a class="nav-link" href="morph.html">Morph Lab</a>
+      <a class="nav-link" href="chemistry.html">Chemistry</a>
+      <a class="nav-link" href="sonify.html">Synth</a>
+      <a class="nav-link active" href="hippocampus.html">Hippocampus</a>
+    </nav>
+  </header>
+
+  <section class="connect-bar" aria-label="Qdrant connection">
+    <input id="inUrl" type="text" placeholder="Qdrant Cluster URL" />
+    <input id="inCol" type="text" placeholder="Collection" value="agentdo_universes" />
+    <input id="inKey" type="password" placeholder="Qdrant Read-Only API Key (stored locally)" />
+    <button class="btn primary" id="btnConnect">Connect &amp; Load</button>
+    <button class="btn" id="btnClearKey" title="Remove key from browser localStorage">Clear Key</button>
+  </section>
+
+  <section class="toolbar">
+    <div class="filter-group">
+      <button class="btn active" data-source="all">All</button>
+      <button class="btn" data-source="preset">Presets</button>
+      <button class="btn" data-source="atlas">Atlas</button>
+      <button class="btn" data-source="explore">Explored</button>
+      <button class="btn" id="btnResetSearch" style="display:none">✕ Clear Vector Search</button>
+    </div>
+    <div class="filter-group">
+      <button class="btn" id="btnAnimateAll">Animate All</button>
+      <span class="status-pill" id="statusPill">Disconnected</span>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section class="cards-grid" id="cardsGrid">
+      <div class="empty-state">
+        Enter your <strong>Qdrant Read-Only API Key</strong> above and click <strong>Connect &amp; Load</strong>.<br />
+        First time? Initialize and seed the collection from your terminal:<br /><br />
+        <code>export QDRANT_API_KEY="..." &amp;&amp; python3 hippocampus.py seed</code>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="insp-head">
+        <div class="insp-title" id="inspTitle">Select a universe</div>
+        <div class="insp-sub" id="inspSub">—</div>
+      </div>
+
+      <div class="preview-wrap">
+        <canvas id="previewCanvas" width="320" height="320"></canvas>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Quality</div>
+          <div class="metric-val" id="mQual">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Mean Speed</div>
+          <div class="metric-val" id="mSpeed">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Asymmetry α</div>
+          <div class="metric-val" id="mAsym">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Clustering</div>
+          <div class="metric-val" id="mClust">—</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">6×6 Force Matrix</div>
+        <div class="matrix-mini" id="matrixMini"></div>
+      </div>
+
+      <div class="insp-actions">
+        <button class="btn primary" id="btnSimBehavior" disabled>Similar Behavior</button>
+        <button class="btn" id="btnSimGenome" disabled>Genetic Relatives</button>
+        <a class="btn" id="btnOpenSim" href="index.html">Open Simulator ↗</a>
+        <a class="btn" id="btnOpenSynth" href="sonify.html">Listen in Synth ↗</a>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const DEFAULT_URL = "https://bc2fe376-ca93-4707-b205-33bdc3283b17.us-west-2-0.aws.cloud.qdrant.io:6333";
+      const DEFAULT_COL = "agentdo_universes";
+      const SPECIES = 6;
+      const COLORS = ["#ff6b6b", "#ffd166", "#4ecdc4", "#5aa9e6", "#b388eb", "#f4f1de"];
+
+      const inUrl = document.getElementById("inUrl");
+      const inCol = document.getElementById("inCol");
+      const inKey = document.getElementById("inKey");
+      const statusPill = document.getElementById("statusPill");
+      const cardsGrid = document.getElementById("cardsGrid");
+      const btnResetSearch = document.getElementById("btnResetSearch");
+      const btnAnimateAll = document.getElementById("btnAnimateAll");
+      const btnSimBehavior = document.getElementById("btnSimBehavior");
+      const btnSimGenome = document.getElementById("btnSimGenome");
+      const previewCanvas = document.getElementById("previewCanvas");
+      const matrixMini = document.getElementById("matrixMini");
+
+      inUrl.value = localStorage.getItem("agentdo_qdrant_url") || DEFAULT_URL;
+      inCol.value = localStorage.getItem("agentdo_qdrant_col") || DEFAULT_COL;
+      inKey.value = localStorage.getItem("agentdo_qdrant_key") || "";
+
+      function mulberry32(a) {
+        return function () {
+          let t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      class MiniWorld {
+        constructor(canvas, matrix2d, opts = {}) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext("2d", { alpha: false });
+          this.n = opts.n || 150;
+          this.size = opts.size || 240;
+          this.rMax = opts.rMax || 52;
+          this.beta = 0.30;
+          this.damping = Math.pow(0.5, 0.025 / 0.08);
+          this.scale = this.rMax * 11.5 * 0.025;
+          this.trail = opts.trail ?? 0.28;
+          this.dotRadius = opts.dotRadius || 2.0;
+
+          this.matrix = new Float32Array(36);
+          for (let r = 0; r < 6; r++) {
+            for (let c = 0; c < 6; c++) {
+              this.matrix[r * 6 + c] = matrix2d[r][c];
+            }
+          }
+          this.px = new Float32Array(this.n);
+          this.py = new Float32Array(this.n);
+          this.vx = new Float32Array(this.n);
+          this.vy = new Float32Array(this.n);
+          this.sp = new Uint8Array(this.n);
+          this.reset(opts.seed || 7);
+        }
+
+        reset(seed = 7) {
+          const rand = mulberry32(seed);
+          for (let i = 0; i < this.n; i++) {
+            this.px[i] = rand() * this.size;
+            this.py[i] = rand() * this.size;
+            this.vx[i] = 0;
+            this.vy[i] = 0;
+            this.sp[i] = i % SPECIES;
+          }
+          this.ctx.fillStyle = "#080a0f";
+          this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+
+        step() {
+          const n = this.n, size = this.size, half = size * 0.5;
+          const rMax = this.rMax, rMax2 = rMax * rMax, invRMax = 1 / rMax;
+          const beta = this.beta, invBeta = 1 / beta, inv1mBeta = 1 / (1 - beta), mid = 1 + beta;
+          const damp = this.damping, scale = this.scale;
+          const px = this.px, py = this.py, vx = this.vx, vy = this.vy, sp = this.sp, mat = this.matrix;
+
+          for (let i = 0; i < n; i++) {
+            let fx = 0, fy = 0;
+            const xi = px[i], yi = py[i], rowOffset = sp[i] * 6;
+            for (let j = 0; j < n; j++) {
+              if (i === j) continue;
+              let dx = px[j] - xi, dy = py[j] - yi;
+              if (dx > half) dx -= size; else if (dx < -half) dx += size;
+              if (dy > half) dy -= size; else if (dy < -half) dy += size;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > 1e-4 && d2 < rMax2) {
+                const d = Math.sqrt(d2), r = d * invRMax;
+                const f = r < beta ? r * invBeta - 1 : mat[rowOffset + sp[j]] * (1 - Math.abs(2 * r - mid) * inv1mBeta);
+                const k = f / d;
+                fx += dx * k;
+                fy += dy * k;
+              }
+            }
+            vx[i] = vx[i] * damp + fx * scale;
+            vy[i] = vy[i] * damp + fy * scale;
+          }
+          for (let i = 0; i < n; i++) {
+            let nx = px[i] + vx[i] * 0.025, ny = py[i] + vy[i] * 0.025;
+            if (nx < 0) nx += size; else if (nx >= size) nx -= size;
+            if (ny < 0) ny += size; else if (ny >= size) ny -= size;
+            px[i] = nx; py[i] = ny;
+          }
+        }
+
+        render(fade = true) {
+          const ctx = this.ctx, w = this.canvas.width, h = this.canvas.height;
+          ctx.fillStyle = fade ? `rgba(8, 10, 15, ${this.trail})` : "#080a0f";
+          ctx.fillRect(0, 0, w, h);
+          const sx = w / this.size, sy = h / this.size, r = this.dotRadius;
+          for (let s = 0; s < SPECIES; s++) {
+            ctx.fillStyle = COLORS[s];
+            ctx.beginPath();
+            for (let i = 0; i < this.n; i++) {
+              if (this.sp[i] !== s) continue;
+              const x = this.px[i] * sx, y = this.py[i] * sy;
+              ctx.moveTo(x + r, y);
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+        }
+      }
+
+      let allPoints = [];
+      let displayedPoints = [];
+      let activeSource = "all";
+      let searchModeLabel = "";
+      let selectedPoint = null;
+      let previewWorld = null;
+      let animateAll = false;
+      let hoveredTile = null;
+      let tileEntries = [];
+
+      function setStatus(text, kind = "") {
+        statusPill.textContent = text;
+        statusPill.className = "status-pill" + (kind ? " " + kind : "");
+      }
+
+      async function qdrantFetch(path, body) {
+        const base = inUrl.value.trim().replace(/\/+$/, "");
+        const key = inKey.value.trim();
+        const headers = { "Content-Type": "application/json" };
+        if (key) headers["api-key"] = key;
+        const resp = await fetch(`${base}${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body)
+        });
+        if (!resp.ok) {
+          const msg = await resp.text();
+          throw new Error(`${resp.status}: ${msg.slice(0, 160)}`);
+        }
+        return resp.json();
+      }
+
+      function renderMatrixMini(mat) {
+        matrixMini.innerHTML = "";
+        matrixMini.appendChild(document.createElement("div"));
+        for (let c = 0; c < 6; c++) {
+          const d = document.createElement("div");
+          d.className = "dot";
+          d.style.background = COLORS[c];
+          matrixMini.appendChild(d);
+        }
+        for (let r = 0; r < 6; r++) {
+          const d = document.createElement("div");
+          d.className = "dot";
+          d.style.background = COLORS[r];
+          matrixMini.appendChild(d);
+          for (let c = 0; c < 6; c++) {
+            const v = mat[r][c];
+            const mag = Math.min(1, Math.abs(v));
+            const el = document.createElement("div");
+            el.className = "mcell";
+            el.style.background = v >= 0
+              ? `rgba(78, 205, 196, ${(0.08 + mag * 0.72).toFixed(2)})`
+              : `rgba(255, 107, 107, ${(0.08 + mag * 0.72).toFixed(2)})`;
+            el.textContent = v === 0 ? "0" : v.toFixed(1).replace("0.", ".");
+            matrixMini.appendChild(el);
+          }
+        }
+      }
+
+      function selectPoint(pt, tileEl) {
+        selectedPoint = pt;
+        tileEntries.forEach((e) => e.el.classList.toggle("selected", e.el === tileEl));
+        const p = pt.payload;
+        document.getElementById("inspTitle").textContent = p.name || "Universe";
+        document.getElementById("inspSub").textContent = p.regime || p.source || "";
+        document.getElementById("mQual").textContent = Number(p.quality ?? 0).toFixed(2);
+        document.getElementById("mSpeed").textContent = `${Number(p.speed ?? 0).toFixed(1)} px/s`;
+        document.getElementById("mAsym").textContent = Number(p.asymmetry ?? 0).toFixed(2);
+        document.getElementById("mClust").textContent = `${Math.round(Number(p.clustering ?? 0) * 100)}%`;
+        document.getElementById("btnOpenSim").href = `index.html${p.hash || ""}`;
+        document.getElementById("btnOpenSynth").href = `sonify.html${p.hash || ""}`;
+        btnSimBehavior.disabled = !pt.vector?.behavior;
+        btnSimGenome.disabled = !pt.vector?.genome;
+        renderMatrixMini(p.matrix);
+
+        previewWorld = new MiniWorld(previewCanvas, p.matrix, {
+          n: 240, size: 320, rMax: 65, trail: 0.24, dotRadius: 2.4, seed: 97
+        });
+        for (let i = 0; i < 100; i++) previewWorld.step();
+        previewWorld.render(false);
+      }
+
+      function renderCards(points) {
+        displayedPoints = points;
+        tileEntries = [];
+        hoveredTile = null;
+        cardsGrid.innerHTML = "";
+
+        if (!points.length) {
+          cardsGrid.innerHTML = `<div class="empty-state">No universes match the current filter.</div>`;
+          return;
+        }
+
+        points.forEach((pt, idx) => {
+          const p = pt.payload || {};
+          if (!p.matrix) return;
+
+          const tile = document.createElement("div");
+          tile.className = "tile";
+
+          const canvas = document.createElement("canvas");
+          canvas.width = 170;
+          canvas.height = 170;
+
+          if (typeof pt.score === "number") {
+            const distBadge = document.createElement("div");
+            distBadge.className = "badge-dist";
+            distBadge.textContent = `d=${pt.score.toFixed(3)}`;
+            tile.appendChild(distBadge);
+          }
+
+          const srcBadge = document.createElement("div");
+          srcBadge.className = "badge-src";
+          srcBadge.textContent = p.source || "world";
+          tile.appendChild(srcBadge);
+
+          const meta = document.createElement("div");
+          meta.className = "tile-meta";
+          meta.innerHTML = `
+            <div class="tile-name">${p.name || "Untitled"}</div>
+            <div class="tile-stats"><span>q=${Number(p.quality ?? 0).toFixed(2)}</span><span>v=${Number(p.speed ?? 0).toFixed(0)} · α=${Number(p.asymmetry ?? 0).toFixed(2)}</span></div>
+          `;
+
+          tile.appendChild(canvas);
+          tile.appendChild(meta);
+          cardsGrid.appendChild(tile);
+
+          const world = new MiniWorld(canvas, p.matrix, {
+            n: 130, size: 240, rMax: 52, trail: 0.28, dotRadius: 1.9, seed: 13 + idx * 17
+          });
+          for (let s = 0; s < 110; s++) world.step();
+          world.render(false);
+
+          const entry = { el: tile, pt, world };
+          tileEntries.push(entry);
+
+          tile.addEventListener("mouseenter", () => { hoveredTile = entry; });
+          tile.addEventListener("mouseleave", () => { if (hoveredTile === entry) hoveredTile = null; });
+          tile.addEventListener("click", () => selectPoint(pt, tile));
+        });
+
+        if (tileEntries.length) {
+          selectPoint(tileEntries[0].pt, tileEntries[0].el);
+        }
+      }
+
+      function applySourceFilter() {
+        searchModeLabel = "";
+        btnResetSearch.style.display = "none";
+        const filtered = activeSource === "all"
+          ? allPoints
+          : allPoints.filter((pt) => pt.payload?.source === activeSource);
+        renderCards(filtered);
+        setStatus(`Loaded ${filtered.length} / ${allPoints.length} worlds`, "ok");
+      }
+
+      async function loadCollection() {
+        localStorage.setItem("agentdo_qdrant_url", inUrl.value.trim());
+        localStorage.setItem("agentdo_qdrant_col", inCol.value.trim());
+        if (inKey.value.trim()) localStorage.setItem("agentdo_qdrant_key", inKey.value.trim());
+
+        const col = inCol.value.trim() || DEFAULT_COL;
+        setStatus("Loading from Qdrant…");
+        try {
+          const data = await qdrantFetch(`/collections/${col}/points/scroll`, {
+            limit: 120,
+            with_payload: true,
+            with_vector: true
+          });
+          allPoints = (data.result?.points || []).sort(
+            (a, b) => Number(b.payload?.quality ?? 0) - Number(a.payload?.quality ?? 0)
+          );
+          applySourceFilter();
+        } catch (err) {
+          setStatus(`Error: ${err.message}`, "err");
+        }
+      }
+
+      async function runVectorSearch(space) {
+        if (!selectedPoint || !selectedPoint.vector?.[space]) return;
+        const col = inCol.value.trim() || DEFAULT_COL;
+        setStatus(`Querying ${space} neighbors…`);
+        try {
+          const data = await qdrantFetch(`/collections/${col}/points/query`, {
+            query: selectedPoint.vector[space],
+            using: space,
+            limit: 16,
+            with_payload: true,
+            with_vector: true
+          });
+          const pts = data.result?.points || data.result || [];
+          searchModeLabel = `${space} near ${selectedPoint.payload?.name}`;
+          btnResetSearch.style.display = "inline-flex";
+          renderCards(pts);
+          setStatus(`Top ${pts.length} by ${searchModeLabel}`, "ok");
+        } catch (err) {
+          setStatus(`Search error: ${err.message}`, "err");
+        }
+      }
+
+      document.getElementById("btnConnect").addEventListener("click", loadCollection);
+      document.getElementById("btnClearKey").addEventListener("click", () => {
+        localStorage.removeItem("agentdo_qdrant_key");
+        inKey.value = "";
+        setStatus("API key cleared from browser");
+      });
+
+      document.querySelectorAll("[data-source]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeSource = btn.dataset.source;
+          document.querySelectorAll("[data-source]").forEach((b) => b.classList.toggle("active", b === btn));
+          if (allPoints.length) applySourceFilter();
+        });
+      });
+
+      btnResetSearch.addEventListener("click", applySourceFilter);
+      btnSimBehavior.addEventListener("click", () => runVectorSearch("behavior"));
+      btnSimGenome.addEventListener("click", () => runVectorSearch("genome"));
+
+      btnAnimateAll.addEventListener("click", () => {
+        animateAll = !animateAll;
+        btnAnimateAll.classList.toggle("active", animateAll);
+        btnAnimateAll.textContent = animateAll ? "Pause Grid" : "Animate All";
+      });
+
+      function tick() {
+        if (previewWorld) {
+          previewWorld.step();
+          previewWorld.render(true);
+        }
+        if (animateAll) {
+          for (let i = 0; i < tileEntries.length; i++) {
+            tileEntries[i].world.step();
+            tileEntries[i].world.render(true);
+          }
+        } else if (hoveredTile) {
+          hoveredTile.world.step();
+          hoveredTile.world.render(true);
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      if (inKey.value.trim()) {
+        loadCollection();
+      }
+    })();
+  </script>
+</body>
+</html>

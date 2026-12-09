@@ -1,18 +1,35 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), and a single-objective search script (`discover.py`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), and a single-objective search script (`discover.py`).
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
 ## Usage
 
-Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, explore transmutation kinetics in `chemistry.html`, or listen to any world in `sonify.html`.
+Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, explore transmutation kinetics in `chemistry.html`, listen to any world in `sonify.html`, or search long-term universe memory in `hippocampus.html`.
 
 - **Regimes**: Switch between curated and empirically discovered matrices (*Snakes*, *Currents*, *Colonies*, *Symbiosis*, *Membranes*, *Crystals*, *Predators*).
 - **Force Matrix**: Click, drag vertically, or scroll over any cell to tune how a row species reacts to a column species in real time.
 - **Evolve & Share**: Press `M` to mutate the current laws slightly, or use **Copy Link** to share any matrix via its `#m=...` URL hash.
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
 - **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
+
+## Vector Hippocampus (Qdrant)
+
+`hippocampus.py` connects Particle Life to a Qdrant vector database (`agentdo_universes`) with two named vectors per universe:
+
+- **`genome`** (36-D Euclid): flattened 6×6 interaction matrix for finding genetic relatives near phase transitions.
+- **`behavior`** (6-D Euclid): normalized `[clustering, activity, swirl, fano, asymmetry, quality]` descriptor for discovering convergent evolution and gating duplicates via a Novelty Gate.
+
+```bash
+export QDRANT_API_KEY="your-qdrant-api-key"
+python3 hippocampus.py seed                     # Initialize collection + ingest presets & atlas elites
+python3 hippocampus.py explore -n 40            # Mutate stored worlds and upsert novel discoveries
+python3 hippocampus.py search --like Snakes --space behavior -k 5
+python3 hippocampus.py stats
+```
+
+Open `hippocampus.html` and paste a **read-only** Qdrant API key (stored only in your browser's `localStorage`) to browse live previews, query behavioral twins or genetic neighbors, and launch any world directly into `index.html` or `sonify.html`.
 
 ## Acoustic Synthesizer
 

@@ -1,18 +1,22 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), and a single-objective search script (`discover.py`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), and a single-objective search script (`discover.py`).
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
 ## Usage
 
-Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, or explore transmutation kinetics in `chemistry.html`.
+Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, explore transmutation kinetics in `chemistry.html`, or listen to any world in `sonify.html`.
 
 - **Regimes**: Switch between curated and empirically discovered matrices (*Snakes*, *Currents*, *Colonies*, *Symbiosis*, *Membranes*, *Crystals*, *Predators*).
 - **Force Matrix**: Click, drag vertically, or scroll over any cell to tune how a row species reacts to a column species in real time.
 - **Evolve & Share**: Press `M` to mutate the current laws slightly, or use **Copy Link** to share any matrix via its `#m=...` URL hash.
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
 - **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
+
+## Acoustic Synthesizer
+
+Open `sonify.html` (or append any `#m=...` hash) and press `A` to turn Particle Life into a procedural Web Audio instrument. Each species drives a stereo-panned harmonic drone voice whose filter brightness tracks global kinetic activity, while energetic core collisions trigger velocity-sensitive FM bells routed through a cross-fed stereo echo bus with a live FFT spectrum along the canvas floor.
 
 ## Catalytic Chemistry Lab
 

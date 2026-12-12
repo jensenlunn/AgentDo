@@ -1,12 +1,12 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Lyapunov chaos scanner (`chaos.py`), and a single-objective search script (`discover.py`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Butterfly Effect & Lyapunov chaos lab (`butterfly.html`, `chaos.py`), and a single-objective search script (`discover.py`).
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
 ## Usage
 
-Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, explore transmutation kinetics in `chemistry.html`, listen to any world in `sonify.html`, or search long-term universe memory in `hippocampus.html`.
+Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sweep between laws in `morph.html`, explore transmutation kinetics in `chemistry.html`, listen to any world in `sonify.html`, search long-term universe memory in `hippocampus.html`, or watch microscopic perturbations cascade in `butterfly.html`.
 
 - **Regimes**: Switch between curated and empirically discovered matrices (*Snakes*, *Currents*, *Colonies*, *Symbiosis*, *Membranes*, *Crystals*, *Predators*).
 - **Force Matrix**: Click, drag vertically, or scroll over any cell to tune how a row species reacts to a column species in real time.
@@ -14,9 +14,11 @@ Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sw
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
 - **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
 
-## Chaos & Predictability Scanner
+## Butterfly Effect & Chaos Scanner
 
-`chaos.py` estimates the maximal finite-time Lyapunov exponent (`λ_max`) and predictability horizon (`τ = 1 / λ_max`) of any Particle Life law using Benettin's twin-trajectory renormalization method. Across the 25 MAP-Elites regimes in `atlas.html`, non-reciprocal asymmetry (`α`) correlates strongly with chaos (`r = +0.734`), separating contracting crystals (`λ < 0`) and edge-of-chaos limit cycles (`λ ≈ 0`) from turbulent attractors (`λ > 5`).
+Open `butterfly.html` (or append any `#m=...` hash) to run two identical `Float64` twin universes in lockstep and nudge a single particle by `ε = 10⁻⁴`–`0.1 px` (or click any particle on the canvas). Switch between **Divergence Tethers** and **Chaos Shockwave** views while a live log-divergence plot (`log₁₀ ‖Δx‖`) tracks exponential separation and empirical slope `λ`.
+
+`chaos.py` estimates the maximal finite-time Lyapunov exponent (`λ_max`) and predictability horizon (`τ = 1 / λ_max`) via Benettin's twin-trajectory renormalization method. Across the 25 MAP-Elites regimes in `atlas.html`, non-reciprocal asymmetry (`α`) correlates strongly with chaos (`r = +0.734`), separating contracting crystals (`λ < 0`) and edge-of-chaos limit cycles (`λ ≈ 0`) from turbulent attractors (`λ > 5`).
 
 ```bash
 python3 chaos.py                       # Measure λ_max for all 7 built-in presets

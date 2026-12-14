@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Life — Multi-Law Biomes Lab</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: rgba(13, 17, 26, 0.86);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(78, 205, 196, 0.55);
+      --text: #e6eaf2;
+      --muted: #8b95a7;
+      --accent: #4ecdc4;
+      --warm: #ff6b6b;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas#sim {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .nav-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .nav-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 7px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-link.active {
+      color: #a6f4ee;
+      background: rgba(78, 205, 196, 0.16);
+    }
+
+    .hud-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-toggle:hover {
+      background: rgba(24, 30, 44, 0.92);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .hud {
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      width: 312px;
+      max-height: calc(100vh - 76px);
+      overflow-y: auto;
+      z-index: 15;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+
+    .hud-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .hud-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .hud-stats {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 13px 0 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .mode-btn.active {
+      background: rgba(78, 205, 196, 0.18);
+      color: #a6f4ee;
+    }
+
+    .biome-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .biome-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .biome-box label {
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tag-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    select {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-family: var(--font);
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--border-hi);
+    }
+
+    select option {
+      background: #101520;
+      color: var(--text);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .zone-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 9px;
+    }
+
+    .zone-card.a { border-left: 2px solid var(--accent); }
+    .zone-card.b { border-left: 2px solid var(--warm); }
+
+    .zone-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .zone-stat {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .zone-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .slider-meta span:last-child {
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #080a0f;
+      cursor: pointer;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn.active {
+      background: rgba(78, 205, 196, 0.18);
+      border-color: var(--border-hi);
+      color: #a6f4ee;
+    }
+
+    .btn.sm {
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-radius: 6px;
+    }
+
+    .hint {
+      margin-top: 9px;
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    kbd {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      padding: 1px 4px;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sim"></canvas>
+
+  <nav class="nav-bar" aria-label="Particle Life views">
+    <a class="nav-link" href="index.html">Simulator</a>
+    <a class="nav-link" href="atlas.html">Phase Atlas</a>
+    <a class="nav-link" href="morph.html">Morph Lab</a>
+    <a class="nav-link" href="chemistry.html">Chemistry</a>
+    <a class="nav-link" href="sonify.html">Synth</a>
+    <a class="nav-link" href="hippocampus.html">Hippocampus</a>
+    <a class="nav-link" href="butterfly.html">Butterfly</a>
+    <a class="nav-link active" href="biomes.html">Biomes</a>
+  </nav>
+
+  <button class="hud-toggle" id="hudToggle" title="Toggle Controls (H)">Controls</button>
+
+  <aside class="hud" id="hud">
+    <div class="hud-header">
+      <div class="hud-title">Multi-Law Biomes</div>
+      <div class="hud-stats" id="fpsStat">-- fps</div>
+    </div>
+
+    <div class="section-label"><span>Spatial Geometry</span></div>
+    <div class="mode-switch">
+      <button class="mode-btn active" id="geoSplit">Split Wall</button>
+      <button class="mode-btn" id="geoDish">Petri Dish</button>
+      <button class="mode-btn" id="geoPaint">Paint Field</button>
+    </div>
+
+    <div class="section-label">
+      <span>Physics Biomes</span>
+      <button class="btn sm" id="btnSwap">Swap A/B</button>
+    </div>
+    <div class="biome-pair">
+      <div class="biome-box">
+        <label for="selA"><i class="tag-dot" style="background:var(--accent)"></i>Biome A</label>
+        <select id="selA"></select>
+      </div>
+      <div class="biome-box">
+        <label for="selB"><i class="tag-dot" style="background:var(--warm)"></i>Biome B</label>
+        <select id="selB"></select>
+      </div>
+    </div>
+
+    <div class="section-label"><span>Phase-Boundary Telemetry</span></div>
+    <div class="telemetry-grid">
+      <div class="zone-card a">
+        <div class="zone-head"><span>Biome A</span><span id="pctA">50%</span></div>
+        <div class="zone-stat" id="spdA">0.0 px/s</div>
+        <div class="zone-sub" id="cntA">0 particles</div>
+      </div>
+      <div class="zone-card b">
+        <div class="zone-head"><span>Biome B</span><span id="pctB">50%</span></div>
+        <div class="zone-stat" id="spdB">0.0 px/s</div>
+        <div class="zone-sub" id="cntB">0 particles</div>
+      </div>
+    </div>
+
+    <div class="section-label"><span>Interface Controls</span></div>
+    <div class="slider-row" id="rowParam">
+      <div class="slider-meta"><span id="paramLabel">Boundary Position</span><span id="valParam">50%</span></div>
+      <input type="range" id="slParam" min="0.15" max="0.85" step="0.01" value="0.50" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-meta"><span>Interface Softness</span><span id="valSoft">28 px</span></div>
+      <input type="range" id="slSoft" min="2" max="120" step="2" value="28" />
+    </div>
+
+    <div class="actions">
+      <button class="btn active" id="btnOverlay">Show Field</button>
+      <button class="btn" id="btnResetField">Reset Field</button>
+      <button class="btn" id="btnScatter">Scatter <kbd>S</kbd></button>
+      <button class="btn" id="btnPause">Pause <kbd>Space</kbd></button>
+    </div>
+
+    <div class="hint" id="hintText">
+      Drag on canvas to pull particles across the phase boundary and watch matter melt or crystallize in real time.
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SPECIES = 6;
+      const COLORS = [
+        "#ff6b6b",
+        "#ffd166",
+        "#4ecdc4",
+        "#5aa9e6",
+        "#b388eb",
+        "#f4f1de"
+      ];
+
+      const PRESETS = {
+        "Crystals": [
+          [ 0.60, -0.40,  0.20, -0.40,  0.20, -0.40],
+          [-0.40,  0.60, -0.40,  0.20, -0.40,  0.20],
+          [ 0.20, -0.40,  0.60, -0.40,  0.20, -0.40],
+          [-0.40,  0.20, -0.40,  0.60, -0.40,  0.20],
+          [ 0.20, -0.40,  0.20, -0.40,  0.60, -0.40],
+          [-0.40,  0.20, -0.40,  0.20, -0.40,  0.60]
+        ],
+        "Snakes": [
+          [ 0.75,  0.45, -0.20,  0.00,  0.00, -0.35],
+          [-0.35,  0.75,  0.45, -0.20,  0.00,  0.00],
+          [ 0.00, -0.35,  0.75,  0.45, -0.20,  0.00],
+          [ 0.00,  0.00, -0.35,  0.75,  0.45, -0.20],
+          [-0.20,  0.00,  0.00, -0.35,  0.75,  0.45],
+          [ 0.45, -0.20,  0.00,  0.00, -0.35,  0.75]
+        ],
+        "Currents": [
+          [ 0.65,  0.85, -0.60,  0.85, -0.95,  0.85],
+          [ 0.90, -1.00,  0.55,  0.95,  0.80,  0.95],
+          [ 0.10, -0.85,  0.70,  0.25,  0.25, -0.15],
+          [ 0.15, -0.70,  0.50, -0.85,  0.45,  0.70],
+          [-0.05,  0.00, -0.40,  0.95,  0.45, -0.25],
+          [-0.65, -0.55, -0.05,  0.90,  0.45, -0.55]
+        ],
+        "Membranes": [
+          [ 0.85,  0.35, -0.60, -0.40, -0.40, -0.40],
+          [ 0.55,  0.10, -0.30, -0.20, -0.20, -0.20],
+          [-0.50, -0.20,  0.85,  0.35, -0.40, -0.40],
+          [-0.30, -0.10,  0.55,  0.10, -0.20, -0.20],
+          [-0.40, -0.20, -0.40, -0.20,  0.80,  0.40],
+          [-0.20, -0.10, -0.20, -0.10,  0.55,  0.10]
+        ],
+        "Colonies": [
+          [ 0.70,  0.30,  0.60,  0.05,  0.25, -0.40],
+          [ 0.45, -0.60,  0.40,  0.70, -0.75,  0.25],
+          [-0.80,  0.45, -0.85,  0.85, -0.75,  0.90],
+          [ 0.60,  0.20,  0.55,  0.60,  0.90, -0.50],
+          [ 0.20, -0.80,  0.25, -0.65,  0.15,  0.15],
+          [-0.05,  0.05,  0.55,  0.60,  0.00,  0.20]
+        ],
+        "Symbiosis": [
+          [ 0.30,  0.80, -0.45, -0.45, -0.20,  0.10],
+          [ 0.80,  0.20, -0.45, -0.45,  0.10, -0.20],
+          [-0.45, -0.45,  0.30,  0.80, -0.20,  0.10],
+          [-0.45, -0.45,  0.80,  0.20,  0.10, -0.20],
+          [ 0.25, -0.15, -0.15,  0.25,  0.40,  0.75],
+          [-0.15,  0.25,  0.25, -0.15,  0.75,  0.40]
+        ],
+        "Predators": [
+          [ 0.40,  0.90, -0.60,  0.00, -0.20,  0.30],
+          [-0.75,  0.30,  0.85, -0.40,  0.00, -0.10],
+          [ 0.50, -0.70,  0.35,  0.80, -0.35,  0.00],
+          [ 0.00,  0.40, -0.70,  0.35,  0.85, -0.30],
+          [ 0.25,  0.00,  0.45, -0.70,  0.30,  0.85],
+          [-0.65,  0.20,  0.00,  0.40, -0.70,  0.35]
+        ]
+      };
+
+      const canvas = document.getElementById("sim");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const count = 1260;
+      const rMax = 88;
+      const beta = 0.30;
+      const frictionHalfLife = 0.08;
+      const forceFactor = 11.5;
+
+      const px = new Float32Array(count);
+      const py = new Float32Array(count);
+      const vx = new Float32Array(count);
+      const vy = new Float32Array(count);
+      const sp = new Uint8Array(count);
+
+      let gridCols = 1;
+      let gridRows = 1;
+      let cellHead = new Int32Array(1);
+      const nextParticle = new Int32Array(count);
+
+      const matA = new Float32Array(36);
+      const matB = new Float32Array(36);
+
+      // Coarse paintable biome field (0 = Biome A, 1 = Biome B)
+      const FCOLS = 48;
+      const FROWS = 30;
+      const paintField = new Float32Array(FCOLS * FROWS);
+
+      let geoMode = "split"; // "split" | "dish" | "paint"
+      let splitParam = 0.50;
+      let softness = 28;
+      let showOverlay = true;
+      let paused = false;
+
+      const pointer = { active: false, secondary: false, x: 0, y: 0 };
+
+      function flattenPreset(name) {
+        const p = PRESETS[name];
+        const out = new Float32Array(36);
+        for (let r = 0; r < SPECIES; r++) {
+          for (let c = 0; c < SPECIES; c++) out[r * SPECIES + c] = p[r][c];
+        }
+        return out;
+      }
+
+      function initPaintField() {
+        for (let r = 0; r < FROWS; r++) {
+          for (let c = 0; c < FCOLS; c++) {
+            const nx = (c + 0.5) / FCOLS;
+            paintField[r * FCOLS + c] = nx < 0.5 ? 0.0 : 1.0;
+          }
+        }
+      }
+
+      function sampleBiomeWeight(x, y) {
+        if (geoMode === "split") {
+          const wallX = width * splitParam;
+          const t = (x - wallX) / softness;
+          return 1 / (1 + Math.exp(-t * 2.2));
+        }
+        if (geoMode === "dish") {
+          const cx = width * 0.46;
+          const cy = height * 0.5;
+          const rad = Math.min(width, height) * (0.16 + splitParam * 0.34);
+          const dist = Math.hypot(x - cx, y - cy);
+          const t = (dist - rad) / softness;
+          return 1 / (1 + Math.exp(-t * 2.2));
+        }
+        // Bilinear lookup into paintField
+        const fx = Math.max(0, Math.min(FCOLS - 1.001, (x / width) * FCOLS));
+        const fy = Math.max(0, Math.min(FROWS - 1.001, (y / height) * FROWS));
+        const c0 = Math.floor(fx);
+        const r0 = Math.floor(fy);
+        const c1 = Math.min(FCOLS - 1, c0 + 1);
+        const r1 = Math.min(FROWS - 1, r0 + 1);
+        const tx = fx - c0;
+        const ty = fy - r0;
+        const v00 = paintField[r0 * FCOLS + c0];
+        const v10 = paintField[r0 * FCOLS + c1];
+        const v01 = paintField[r1 * FCOLS + c0];
+        const v11 = paintField[r1 * FCOLS + c1];
+        return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+      }
+
+      function paintAt(x, y, targetVal) {
+        const cx = (x / width) * FCOLS;
+        const cy = (y / height) * FROWS;
+        const rad = 4.2;
+        for (let r = 0; r < FROWS; r++) {
+          for (let c = 0; c < FCOLS; c++) {
+            const d = Math.hypot(c + 0.5 - cx, r + 0.5 - cy);
+            if (d < rad) {
+              const alpha = (1 - d / rad) * 0.45;
+              const idx = r * FCOLS + c;
+              paintField[idx] = paintField[idx] * (1 - alpha) + targetVal * alpha;
+            }
+          }
+        }
+      }
+
+      function scatter() {
+        for (let i = 0; i < count; i++) {
+          px[i] = Math.random() * width;
+          py[i] = Math.random() * height;
+          vx[i] = (Math.random() - 0.5) * 35;
+          vy[i] = (Math.random() - 0.5) * 35;
+          sp[i] = i % SPECIES;
+        }
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#080a0f";
+        ctx.fillRect(0, 0, width, height);
+
+        gridCols = Math.max(1, Math.floor(width / rMax));
+        gridRows = Math.max(1, Math.floor(height / rMax));
+        cellHead = new Int32Array(gridCols * gridRows);
+      }
+
+      function step(dt) {
+        cellHead.fill(-1);
+        const cellW = width / gridCols;
+        const cellH = height / gridRows;
+
+        for (let i = 0; i < count; i++) {
+          let cx = Math.floor(px[i] / cellW);
+          let cy = Math.floor(py[i] / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+          const idx = cy * gridCols + cx;
+          nextParticle[i] = cellHead[idx];
+          cellHead[idx] = i;
+        }
+
+        const rMaxSq = rMax * rMax;
+        const invRMax = 1 / rMax;
+        const invBeta = 1 / beta;
+        const inv1mBeta = 1 / (1 - beta);
+        const mid = 1 + beta;
+        const halfW = width * 0.5;
+        const halfH = height * 0.5;
+        const damping = Math.pow(0.5, dt / frictionHalfLife);
+        const scale = rMax * forceFactor * dt;
+
+        const oxMin = gridCols >= 3 ? -1 : 0;
+        const oxMax = gridCols === 1 ? 0 : 1;
+        const oyMin = gridRows >= 3 ? -1 : 0;
+        const oyMax = gridRows === 1 ? 0 : 1;
+
+        for (let i = 0; i < count; i++) {
+          const xi = px[i];
+          const yi = py[i];
+          const wB = sampleBiomeWeight(xi, yi);
+          const wA = 1 - wB;
+          const rowOffset = sp[i] * SPECIES;
+          let fx = 0;
+          let fy = 0;
+
+          let cx = Math.floor(xi / cellW);
+          let cy = Math.floor(yi / cellH);
+          if (cx < 0) cx = 0; else if (cx >= gridCols) cx = gridCols - 1;
+          if (cy < 0) cy = 0; else if (cy >= gridRows) cy = gridRows - 1;
+
+          for (let oy = oyMin; oy <= oyMax; oy++) {
+            let ny = cy + oy;
+            if (ny < 0) ny += gridRows;
+            else if (ny >= gridRows) ny -= gridRows;
+            const rowBase = ny * gridCols;
+
+            for (let ox = oxMin; ox <= oxMax; ox++) {
+              let nx = cx + ox;
+              if (nx < 0) nx += gridCols;
+              else if (nx >= gridCols) nx -= gridCols;
+
+              let j = cellHead[rowBase + nx];
+              while (j !== -1) {
+                if (j !== i) {
+                  let dx = px[j] - xi;
+                  let dy = py[j] - yi;
+                  if (dx > halfW) dx -= width;
+                  else if (dx < -halfW) dx += width;
+                  if (dy > halfH) dy -= height;
+                  else if (dy < -halfH) dy += height;
+
+                  const d2 = dx * dx + dy * dy;
+                  if (d2 > 0.0001 && d2 < rMaxSq) {
+                    const d = Math.sqrt(d2);
+                    const r = d * invRMax;
+                    const idxM = rowOffset + sp[j];
+                    const aVal = wA * matA[idxM] + wB * matB[idxM];
+                    const f = r < beta
+                      ? r * invBeta - 1
+                      : aVal * (1 - Math.abs(2 * r - mid) * inv1mBeta);
+                    const invD = f / d;
+                    fx += dx * invD;
+                    fy += dy * invD;
+                  }
+                }
+                j = nextParticle[j];
+              }
+            }
+          }
+
+          if (pointer.active && geoMode !== "paint") {
+            let dx = pointer.x - xi;
+            let dy = pointer.y - yi;
+            if (dx > halfW) dx -= width;
+            else if (dx < -halfW) dx += width;
+            if (dy > halfH) dy -= height;
+            else if (dy < -halfH) dy += height;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 1 && d2 < 26000) {
+              const d = Math.sqrt(d2);
+              const s = (pointer.secondary ? -2.2 : 1.8) * (1 - d / 162);
+              fx += (dx / d) * s;
+              fy += (dy / d) * s;
+            }
+          }
+
+          vx[i] = vx[i] * damping + fx * scale;
+          vy[i] = vy[i] * damping + fy * scale;
+        }
+
+        for (let i = 0; i < count; i++) {
+          let nx = px[i] + vx[i] * dt;
+          let ny = py[i] + vy[i] * dt;
+          if (nx < 0) nx += width;
+          else if (nx >= width) nx -= width;
+          if (ny < 0) ny += height;
+          else if (ny >= height) ny -= height;
+          px[i] = nx;
+          py[i] = ny;
+        }
+      }
+
+      function updateTelemetry() {
+        let cA = 0, cB = 0, sA = 0, sB = 0;
+        for (let i = 0; i < count; i++) {
+          const wB = sampleBiomeWeight(px[i], py[i]);
+          const spd = Math.hypot(vx[i], vy[i]);
+          if (wB < 0.5) { cA++; sA += spd; }
+          else { cB++; sB += spd; }
+        }
+        document.getElementById("pctA").textContent = `${Math.round((cA / count) * 100)}%`;
+        document.getElementById("pctB").textContent = `${Math.round((cB / count) * 100)}%`;
+        document.getElementById("spdA").textContent = `${(cA ? sA / cA : 0).toFixed(1)} px/s`;
+        document.getElementById("spdB").textContent = `${(cB ? sB / cB : 0).toFixed(1)} px/s`;
+        document.getElementById("cntA").textContent = `${cA} particles`;
+        document.getElementById("cntB").textContent = `${cB} particles`;
+      }
+
+      function render() {
+        ctx.fillStyle = "rgba(8, 10, 15, 0.28)";
+        ctx.fillRect(0, 0, width, height);
+
+        if (showOverlay) {
+          if (geoMode === "split") {
+            const wallX = width * splitParam;
+            ctx.fillStyle = "rgba(78, 205, 196, 0.035)";
+            ctx.fillRect(0, 0, wallX, height);
+            ctx.fillStyle = "rgba(255, 107, 107, 0.035)";
+            ctx.fillRect(wallX, 0, width - wallX, height);
+
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(wallX, 0);
+            ctx.lineTo(wallX, height);
+            ctx.stroke();
+            ctx.restore();
+          } else if (geoMode === "dish") {
+            const cx = width * 0.46;
+            const cy = height * 0.5;
+            const rad = Math.min(width, height) * (0.16 + splitParam * 0.34);
+            ctx.save();
+            ctx.fillStyle = "rgba(78, 205, 196, 0.045)";
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(78, 205, 196, 0.35)";
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            const cw = width / FCOLS;
+            const ch = height / FROWS;
+            for (let r = 0; r < FROWS; r++) {
+              for (let c = 0; c < FCOLS; c++) {
+                const v = paintField[r * FCOLS + c];
+                ctx.fillStyle = v < 0.5
+                  ? `rgba(78, 205, 196, ${(0.06 * (1 - v * 2)).toFixed(3)})`
+                  : `rgba(255, 107, 107, ${(0.06 * ((v - 0.5) * 2)).toFixed(3)})`;
+                ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+              }
+            }
+          }
+        }
+
+        for (let s = 0; s < SPECIES; s++) {
+          ctx.fillStyle = COLORS[s];
+          ctx.beginPath();
+          for (let i = s; i < count; i += SPECIES) {
+            ctx.moveTo(px[i] + 2.3, py[i]);
+            ctx.arc(px[i], py[i], 2.3, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+
+      // Populate selectors
+      const selA = document.getElementById("selA");
+      const selB = document.getElementById("selB");
+      for (const name of Object.keys(PRESETS)) {
+        const o1 = document.createElement("option");
+        o1.value = name;
+        o1.textContent = name;
+        selA.appendChild(o1);
+        const o2 = document.createElement("option");
+        o2.value = name;
+        o2.textContent = name;
+        selB.appendChild(o2);
+      }
+      selA.value = "Crystals";
+      selB.value = "Predators";
+      matA.set(flattenPreset("Crystals"));
+      matB.set(flattenPreset("Predators"));
+
+      selA.addEventListener("change", () => matA.set(flattenPreset(selA.value)));
+      selB.addEventListener("change", () => matB.set(flattenPreset(selB.value)));
+
+      document.getElementById("btnSwap").addEventListener("click", () => {
+        const tmp = new Float32Array(matA);
+        matA.set(matB);
+        matB.set(tmp);
+        const tv = selA.value;
+        selA.value = selB.value;
+        selB.value = tv;
+      });
+
+      function setGeoMode(m) {
+        geoMode = m;
+        document.getElementById("geoSplit").classList.toggle("active", m === "split");
+        document.getElementById("geoDish").classList.toggle("active", m === "dish");
+        document.getElementById("geoPaint").classList.toggle("active", m === "paint");
+        document.getElementById("rowParam").style.display = m === "paint" ? "none" : "flex";
+        document.getElementById("paramLabel").textContent = m === "dish" ? "Dish Radius" : "Boundary Position";
+        document.getElementById("hintText").textContent = m === "paint"
+          ? "Left-drag to paint Biome A (mint), Shift+drag or right-drag to paint Biome B (coral)."
+          : "Drag on canvas to pull particles across the phase boundary and watch matter melt or crystallize in real time.";
+      }
+
+      document.getElementById("geoSplit").addEventListener("click", () => setGeoMode("split"));
+      document.getElementById("geoDish").addEventListener("click", () => setGeoMode("dish"));
+      document.getElementById("geoPaint").addEventListener("click", () => setGeoMode("paint"));
+
+      document.getElementById("slParam").addEventListener("input", (e) => {
+        splitParam = parseFloat(e.target.value);
+        document.getElementById("valParam").textContent = `${Math.round(splitParam * 100)}%`;
+      });
+
+      document.getElementById("slSoft").addEventListener("input", (e) => {
+        softness = parseInt(e.target.value, 10);
+        document.getElementById("valSoft").textContent = `${softness} px`;
+      });
+
+      document.getElementById("btnOverlay").addEventListener("click", (e) => {
+        showOverlay = !showOverlay;
+        e.target.classList.toggle("active", showOverlay);
+      });
+
+      document.getElementById("btnResetField").addEventListener("click", () => {
+        initPaintField();
+        splitParam = 0.50;
+        document.getElementById("slParam").value = 0.50;
+        document.getElementById("valParam").textContent = "50%";
+      });
+
+      document.getElementById("btnScatter").addEventListener("click", scatter);
+
+      const btnPause = document.getElementById("btnPause");
+      function togglePause() {
+        paused = !paused;
+        btnPause.innerHTML = paused ? 'Resume <kbd>Space</kbd>' : 'Pause <kbd>Space</kbd>';
+        btnPause.classList.toggle("active", paused);
+      }
+      btnPause.addEventListener("click", togglePause);
+
+      const hud = document.getElementById("hud");
+      document.getElementById("hudToggle").addEventListener("click", () => hud.classList.toggle("hidden"));
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        pointer.active = true;
+        pointer.secondary = e.button === 2 || e.shiftKey;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        if (geoMode === "paint") paintAt(pointer.x, pointer.y, pointer.secondary ? 1.0 : 0.0);
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!pointer.active) return;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.secondary = (e.buttons & 2) !== 0 || e.shiftKey;
+        if (geoMode === "paint") paintAt(pointer.x, pointer.y, pointer.secondary ? 1.0 : 0.0);
+      });
+      window.addEventListener("pointerup", () => { pointer.active = false; });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+        if (e.code === "Space") { e.preventDefault(); togglePause(); }
+        else if (e.key === "s" || e.key === "S") { scatter(); }
+        else if (e.key === "h" || e.key === "H") { hud.classList.toggle("hidden"); }
+      });
+
+      window.addEventListener("resize", resize);
+
+      initPaintField();
+      resize();
+      scatter();
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsAcc = 0;
+      let telAcc = 0;
+
+      function loop(now) {
+        const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        fpsFrames++;
+        fpsAcc += rawDt;
+        if (fpsAcc >= 0.5) {
+          document.getElementById("fpsStat").textContent = `${Math.round(fpsFrames / fpsAcc)} fps`;
+          fpsFrames = 0;
+          fpsAcc = 0;
+        }
+
+        if (!paused) {
+          const dt = Math.min(0.028, rawDt || 0.016);
+          step(dt);
+          render();
+
+          telAcc += rawDt;
+          if (telAcc >= 0.2) {
+            updateTelemetry();
+            telAcc = 0;
+          }
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

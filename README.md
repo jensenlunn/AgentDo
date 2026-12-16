@@ -1,6 +1,6 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Butterfly Effect & Lyapunov chaos lab (`butterfly.html`, `chaos.py`), a Multi-Law Spatial Biomes lab (`biomes.html`), and a single-objective search script (`discover.py`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Butterfly Effect & Lyapunov chaos lab (`butterfly.html`, `chaos.py`), a Multi-Law Spatial Biomes lab (`biomes.html`, `biomes_scan.py`), and a single-objective search script (`discover.py`).
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
@@ -14,9 +14,17 @@ Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sw
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
 - **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
 
-## Multi-Law Biomes
+## Multi-Law Biomes & Active Osmosis
 
 Open `biomes.html` to partition the canvas into two spatial regions governed by different 6×6 interaction matrices (`M(x, y) = (1 - w)M_A + wM_B`). Switch between **Split Wall**, **Petri Dish**, and a freehand **Paint Field** (left-drag for Biome A, `Shift`+drag or right-drag for Biome B), tune the interface softness, and drag particles across the phase boundary to watch matter crystallize, melt, or swarm in real time alongside per-biome particle-count and speed telemetry.
+
+`biomes_scan.py` measures **active osmosis** (spontaneous density imbalance across a permeable, wall-free law boundary) and **species chromatography** (selective sorting of individual species across the interface via Jensen-Shannon divergence). Across the 21 preset pairs, motility-induced trapping drives up to ~90/10 mass partitioning (e.g., *Snakes* | *Membranes* at 10.1% vs. 89.9%; *Crystals* | *Snakes* at 89.0% vs. 11.0%), while pairs like *Snakes* | *Colonies* selectively sort species across the boundary (67.3% spread, JSD 0.239 bits).
+
+```bash
+python3 biomes_scan.py                             # Scan all 21 preset pairs
+python3 biomes_scan.py --a Snakes --b Colonies     # Per-species chromatography breakdown
+python3 biomes_scan.py --a Crystals --b "#m=..."   # Compare a preset against a #m=... hash
+```
 
 ## Butterfly Effect & Chaos Scanner
 

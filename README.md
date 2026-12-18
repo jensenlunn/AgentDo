@@ -1,6 +1,6 @@
 # Particle Life
 
-A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Butterfly Effect & Lyapunov chaos lab (`butterfly.html`, `chaos.py`), a Multi-Law Spatial Biomes lab (`biomes.html`, `biomes_scan.py`), and a single-objective search script (`discover.py`).
+A zero-dependency, single-file artificial chemistry simulation (`index.html`), paired with a MAP-Elites Behavioral Phase Atlas (`atlas.html`, `atlas.py`), a continuous Phase Transition & Morph Lab (`morph.html`, `phase_scan.py`), a Catalytic Chemistry Lab (`chemistry.html`, `reactions.py`), a procedural Acoustic Synthesizer (`sonify.html`), a Qdrant-backed Vector Hippocampus (`hippocampus.html`, `hippocampus.py`), a Butterfly Effect & Lyapunov chaos lab (`butterfly.html`, `chaos.py`), a Multi-Law Spatial Biomes lab (`biomes.html`, `biomes_scan.py`), an Inverse Physics law-discovery scanner (`infer.py`), and a single-objective search script (`discover.py`).
 
 Six particle species interact across a toroidal space via an asymmetric pairwise attraction/repulsion matrix with universal short-range core repulsion, backed by a zero-allocation spatial hash grid.
 
@@ -13,6 +13,18 @@ Open `index.html` in any modern browser, browse the 5×5 map in `atlas.html`, sw
 - **Evolve & Share**: Press `M` to mutate the current laws slightly, or use **Copy Link** to share any matrix via its `#m=...` URL hash.
 - **Canvas**: Drag to attract particles; `Shift`+drag or right-drag to repel.
 - **Keys**: `Space` pause/resume · `M` mutate · `R` randomize · `S` scatter · `H` toggle HUD.
+
+## Inverse Physics & Law Discovery
+
+`infer.py` reverse-engineers a hidden 6×6 interaction matrix solely from observed particle positions `(x(t), y(t))`—with optional Gaussian sensor noise—via exact semi-implicit Euler finite differences and ridge-regularized least squares on the pairwise radial basis.
+
+Benchmarking across all 7 presets reveals a **forward/inverse predictability duality**: chaotic mixing regimes (*Predators*, *Colonies*, *Currents*) destroy forward predictability (`λ_max > 5`), yet yield well-conditioned design matrices (`σ_min/σ_max` up to `0.241`) that recover the exact `#m=...` hash even under `0.20 px` sensor noise (`MAE = 0.006–0.014`, `r = 0.9999`). Conversely, frozen/segregated *Crystals* are trivially predictable forward in time, yet species segregation drops conditioning 40× (`0.0060`) and inflates noisy recovery error 30× (`MAE = 0.206`, `r = 0.854`).
+
+```bash
+python3 infer.py                                 # Benchmark all 7 presets (noiseless vs σ=0.2px)
+python3 infer.py --preset Predators --noise 0.2  # Recover matrix + #m=... hash from noisy frames
+python3 infer.py --preset Crystals --noise-sweep # Sweep sensor noise σ from 0 to 0.5 px
+```
 
 ## Multi-Law Biomes & Active Osmosis
 
